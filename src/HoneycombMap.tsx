@@ -4,7 +4,7 @@ import { formatFacility, type Difficulty, type StageCard } from "./bank";
 import { hasGeneratedPool } from "./drillPools";
 import { practiceDrillEnabled } from "./features";
 import { perfectCount } from "./progress";
-import { isMisted, stageLock, type StageLock } from "./stagePath";
+import { isMisted, nextStageId, stageLock, type StageLock } from "./stagePath";
 import { loadKenneyNature, type NatureSet } from "./kenneyNature";
 import {
   buildTown,
@@ -30,6 +30,8 @@ const VIEW_SIZE = 10;
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 3.2;
 const CAMERA_DISTANCE = 30;
+/** World-space span the default view shows around the student frontier. */
+const START_SPAN = 9;
 
 /** Classic isometric look direction (≈ 35.26° elevation, 45° azimuth). */
 const DIRECTION = new THREE.Vector3(1, 1, 1).normalize();
@@ -419,13 +421,16 @@ export function HoneycombMap({ stages, perfectRuns, cleared, teacher, onOpen, on
       minZ = Math.min(minZ, cell.z - TILE_RADIUS);
       maxZ = Math.max(maxZ, cell.z + TILE_RADIUS);
     }
-    const townW = Math.max(1, maxX - minX);
-    const townH = Math.max(1, maxZ - minZ);
-    const target = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+    const townCenter = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+    // Default view starts at the path beginning / student frontier, not the
+    // geographic centre. The student pans along the long axis from there.
+    const focusId = nextStageId(mistStateRef.current.cleared) ?? town[0]?.stageId;
+    const focus = town.find((cell) => cell.stageId === focusId) ?? town[0];
+    const target = new THREE.Vector3(focus?.x ?? 0, 0, focus?.z ?? 0);
 
-    // Point the sun at the town and size its shadow frustum to cover it.
-    sun.position.set(target.x + 14, target.y + 18, target.z + 9);
-    sun.target.position.copy(target);
+    // Point the sun at the whole town and size its shadow frustum to cover it.
+    sun.position.set(townCenter.x + 14, townCenter.y + 18, townCenter.z + 9);
+    sun.target.position.copy(townCenter);
     const shadowCam = sun.shadow.camera;
     shadowCam.left = -14;
     shadowCam.right = 14;
@@ -493,8 +498,8 @@ export function HoneycombMap({ stages, perfectRuns, cleared, teacher, onOpen, on
       // Fit once. Later resizes (iPad Safari toolbar show/hide) keep the
       // student's pan and zoom and only update the frustum.
       if (!fitted) {
-        const fitW = (VIEW_SIZE * aspect) / (townW * 1.12);
-        const fitH = VIEW_SIZE / (townH * 1.12);
+        const fitW = (VIEW_SIZE * aspect) / START_SPAN;
+        const fitH = VIEW_SIZE / START_SPAN;
         zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(fitW, fitH)));
         fitted = true;
       }
@@ -597,6 +602,7 @@ export function HoneycombMap({ stages, perfectRuns, cleared, teacher, onOpen, on
       // pan/zoom never forces a shadow re-render.
       apply();
       sun.shadow.autoUpdate = false;
+      renderer.shadowMap.autoUpdate = false;
     });
 
     resize();
