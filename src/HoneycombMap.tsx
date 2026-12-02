@@ -336,6 +336,7 @@ export function HoneycombMap({ stages, perfectRuns, cleared, teacher, onOpen, on
       apply();
     };
 
+    let fitted = false;
     const resize = (): void => {
       const w = viewport.clientWidth;
       const h = viewport.clientHeight;
@@ -346,9 +347,14 @@ export function HoneycombMap({ stages, perfectRuns, cleared, teacher, onOpen, on
       camera.right = (VIEW_SIZE / 2) * aspect;
       camera.top = VIEW_SIZE / 2;
       camera.bottom = -VIEW_SIZE / 2;
-      const fitW = (VIEW_SIZE * aspect) / (townW * 1.12);
-      const fitH = VIEW_SIZE / (townH * 1.12);
-      zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(fitW, fitH)));
+      // Fit once. Later resizes (iPad Safari toolbar show/hide) keep the
+      // student's pan and zoom and only update the frustum.
+      if (!fitted) {
+        const fitW = (VIEW_SIZE * aspect) / (townW * 1.12);
+        const fitH = VIEW_SIZE / (townH * 1.12);
+        zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(fitW, fitH)));
+        fitted = true;
+      }
       apply();
     };
 
