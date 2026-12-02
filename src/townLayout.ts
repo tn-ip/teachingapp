@@ -1,18 +1,20 @@
 import type { Difficulty, StageCard } from "./bank";
 
 /**
- * Pure layout for the 3D hex town: a flat-top hex spiral so the path winds
- * from the centre (Easy) outward through Medium to Hard at the rim, with water
- * around the whole island. Nothing here touches WebGL; it only computes
- * coordinates, terrain, and decoration so the Three.js layer stays thin.
+ * Pure layout for the 3D hex town: a linear 3-wide flat-top hex strip that
+ * snakes from the start (Easy) to the far end (Hard), turns once by 60° so it
+ * reads like a winding road instead of a ruler, and sits in a surrounding sea.
+ * Nothing here touches WebGL; it only computes coordinates, terrain, decoration,
+ * and which edges face the water so the Three.js layer stays thin.
  */
 
-export type TerrainKind = "grass" | "wheat" | "crop" | "sand";
+export type TerrainKind = "grass" | "wheat" | "crop";
 
 export type Landmark = "church" | "tower" | "statue";
 
 export type TownProp =
-  | { kind: "pine"; dx: number; dz: number; scale: number }
+  | { kind: "pine"; dx: number; dz: number; scale: number; variant: number }
+  | { kind: "bush"; dx: number; dz: number; scale: number }
   | { kind: "house"; dx: number; dz: number; rot: number; scale: number }
   | { kind: "wheat"; dx: number; dz: number; rot: number }
   | { kind: "crop"; dx: number; dz: number; rot: number }
@@ -30,12 +32,14 @@ export type TownCell = {
   terrain: TerrainKind;
   landmark: Landmark | null;
   props: TownProp[];
+  /** Axial directions whose neighbour is missing — these edges face the sea. */
+  beachDirs: ReadonlyArray<readonly [number, number]>;
 };
 
 /** Hex circumradius in world units. The scene scales this to taste. */
 export const HEX_SIZE = 1;
 
-/** Flat-top axial → world XZ. Neighbours are exactly `2 * size` apart. */
+/** Flat-top axial → world XZ. Adjacent centres are exactly `sqrt(3) * size` apart. */
 export function axialToWorld(q: number, r: number, size = HEX_SIZE): { x: number; z: number } {
   return {
     x: size * 1.5 * q,
@@ -43,38 +47,71 @@ export function axialToWorld(q: number, r: number, size = HEX_SIZE): { x: number
   };
 }
 
-const CUBE_DIRS: ReadonlyArray<readonly [number, number, number]> = [
-  [1, 0, -1],
-  [0, 1, -1],
-  [-1, 1, 0],
-  [-1, 0, 1],
-  [0, -1, 1],
-  [1, -1, 0],
+/** Flat-top axial neighbour deltas, in cyclic order (60° apart). */
+export const AXIAL_DIRS: ReadonlyArray<readonly [number, number]> = [
+  [1, -1],
+  [0, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 0],
 ];
 
+type Cube = readonly [number, number, number];
+
+function cubeAdd(a: Cube, b: Cube): Cube {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+
+function cubeScale(a: Cube, k: number): Cube {
+  return [a[0] * k, a[1] * k, a[2] * k];
+}
+
+/** The short axis of the strip is exactly this many hexes. */
+export const STRIP_WIDTH = 3;
+
+// Segment 1 travels along L1 with cross direction C1 (60° away); segment 2 is
+// the same pair rotated +60° around the hex grid, so the strip turns on the
+// lattice without breaking edge sharing.
+const L1: Cube = [0, -1, 1]; // axial (0, 1)
+const C1: Cube = [1, -1, 0]; // axial (1, 0)
+const L2: Cube = [1, -1, 0]; // axial (1, 0)
+const C2: Cube = [1, 0, -1]; // axial (1, -1)
+
 /**
- * A flat-top hex spiral from the origin outward. Cube coordinates become
- * flat-top axial via (q = x, r = z). Consecutive cells follow the winding path;
- * ring boundaries reconnect on the outward corner, so the town reads as one
- * island with Easy at its heart.
+ * A linear 3-wide flat-top hex strip, snaked (even rows left-to-right, odd rows
+ * right-to-left) so the last cell of a row is a neighbour of the first cell of
+ * the next. It turns once, by 60°, at the halfway row. Consecutive cells are
+ * always hex neighbours; the short axis is exactly {@link STRIP_WIDTH} wide.
  */
-export function hexSpiral(count: number): Array<{ q: number; r: number }> {
-  const cells: Array<{ q: number; r: number }> = [{ q: 0, r: 0 }];
-  let ring = 1;
-  while (cells.length < count) {
-    // Start this ring one step outward from where the previous ring ended.
-    let x = CUBE_DIRS[4][0] * ring;
-    let y = CUBE_DIRS[4][1] * ring;
-    let z = CUBE_DIRS[4][2] * ring;
-    for (let i = 0; i < 6 && cells.length < count; i += 1) {
-      for (let j = 0; j < ring && cells.length < count; j += 1) {
-        cells.push({ q: x, r: z });
-        x += CUBE_DIRS[i][0];
-        y += CUBE_DIRS[i][1];
-        z += CUBE_DIRS[i][2];
-      }
+export function threeWideStrip(count: number): Array<{ q: number; r: number }> {
+  const cells: Array<{ q: number; r: number }> = [];
+  if (count <= 0) return cells;
+  const rows = Math.ceil(count / STRIP_WIDTH);
+  const bend = rows > 2 ? Math.floor(rows / 2) : rows;
+
+  // The second segment starts one step (in the new heading) past the first
+  // segment's last cell, so the path stays connected across the turn.
+  const lastRow = bend - 1;
+  const lastLane = lastRow % 2 === 0 ? STRIP_WIDTH - 1 : 0;
+  const lastCell1 = cubeAdd(cubeScale(L1, lastRow), cubeScale(C1, lastLane));
+  const firstLane2 = bend % 2 === 0 ? 0 : STRIP_WIDTH - 1;
+  const base2 = cubeAdd(cubeAdd(lastCell1, L2), cubeScale(C2, -firstLane2));
+
+  const laneOrder = (row: number, lane: number): number =>
+    row % 2 === 0 ? lane : STRIP_WIDTH - 1 - lane;
+
+  for (let row = 0; row < rows && cells.length < count; row += 1) {
+    const second = row >= bend;
+    const L = second ? L2 : L1;
+    const C = second ? C2 : C1;
+    const rowOffset = second ? row - bend : row;
+    const base = second ? base2 : ([0, 0, 0] as Cube);
+    for (let lane = 0; lane < STRIP_WIDTH && cells.length < count; lane += 1) {
+      const w = laneOrder(row, lane);
+      const cube = cubeAdd(cubeAdd(base, cubeScale(L, rowOffset)), cubeScale(C, w));
+      cells.push({ q: cube[0], r: cube[2] });
     }
-    ring += 1;
   }
   return cells;
 }
@@ -96,16 +133,15 @@ function spread(rand: () => number, amount = 0.55): number {
 }
 
 function terrainFor(rand: () => number, band: Difficulty): TerrainKind {
-  if (band === "easy") return rand() < 0.3 ? "wheat" : "grass";
+  if (band === "easy") return rand() < 0.32 ? "wheat" : "grass";
   if (band === "medium") {
     const v = rand();
-    if (v < 0.52) return "wheat";
-    if (v < 0.74) return "grass";
-    if (v < 0.92) return "crop";
-    return "wheat";
+    if (v < 0.5) return "wheat";
+    if (v < 0.72) return "grass";
+    return "crop";
   }
-  if (band === "hard") return rand() < 0.35 ? "sand" : "crop";
-  return "sand";
+  // Hard reads as the working plots: red vegetable rows with some grass.
+  return rand() < 0.7 ? "crop" : "grass";
 }
 
 function propsFor(rand: () => number, terrain: TerrainKind): TownProp[] {
@@ -119,6 +155,16 @@ function propsFor(rand: () => number, terrain: TerrainKind): TownProp[] {
         dx: spread(rand),
         dz: spread(rand),
         scale: 0.7 + rand() * 0.5,
+        variant: Math.floor(rand() * 3),
+      });
+    }
+    const bushes = rand() < 0.55 ? 1 : 0;
+    for (let i = 0; i < bushes; i += 1) {
+      props.push({
+        kind: "bush",
+        dx: spread(rand),
+        dz: spread(rand),
+        scale: 0.7 + rand() * 0.6,
       });
     }
     if (rand() < 0.28) {
@@ -156,7 +202,7 @@ function propsFor(rand: () => number, terrain: TerrainKind): TownProp[] {
         scale: 0.8 + rand() * 0.35,
       });
     }
-  } else if (terrain === "crop") {
+  } else {
     for (let i = 0; i < tufts + 1; i += 1) {
       props.push({
         kind: "crop",
@@ -165,20 +211,11 @@ function propsFor(rand: () => number, terrain: TerrainKind): TownProp[] {
         rot: (i * Math.PI) / 3,
       });
     }
-  } else {
-    if (rand() < 0.3) {
-      props.push({
-        kind: "fence",
-        dx: spread(rand) * 0.5,
-        dz: spread(rand) * 0.5,
-        rot: rand() * Math.PI,
-      });
-    }
   }
   return props;
 }
 
-/** Landmarks live in the Medium band, one each, spread along the path. */
+/** Landmarks live along the path, one each, spread across the town. */
 const LANDMARK_AT: ReadonlyArray<[Landmark, number]> = [
   ["church", 11],
   ["tower", 24],
@@ -186,16 +223,22 @@ const LANDMARK_AT: ReadonlyArray<[Landmark, number]> = [
 ];
 
 export function buildTown(stages: StageCard[]): TownCell[] {
-  const spiral = hexSpiral(stages.length);
+  const strip = threeWideStrip(stages.length);
+  const occupied = new Set(strip.map((coord) => `${coord.q},${coord.r}`));
   const landmarks = new Map<number, Landmark>();
   for (const [kind, index] of LANDMARK_AT) {
     if (index < stages.length) landmarks.set(index, kind);
   }
   return stages.map((stage, index) => {
-    const coord = spiral[index] ?? { q: 0, r: 0 };
+    const coord = strip[index] ?? { q: 0, r: 0 };
     const { x, z } = axialToWorld(coord.q, coord.r);
     const rand = mulberry32(Math.imul(index + 1, 0x9e3779b1));
-    const terrain = terrainFor(rand, stage.band);
+    const landmark = landmarks.get(index) ?? null;
+    // Landmarks sit on grass so a church or tower never rises out of crops.
+    const terrain = landmark ? "grass" : terrainFor(rand, stage.band);
+    const beachDirs = AXIAL_DIRS.filter(
+      (dir) => !occupied.has(`${coord.q + dir[0]},${coord.r + dir[1]}`),
+    );
     return {
       stageId: stage.id,
       band: stage.band,
@@ -204,8 +247,9 @@ export function buildTown(stages: StageCard[]): TownCell[] {
       x,
       z,
       terrain,
-      landmark: landmarks.get(index) ?? null,
+      landmark,
       props: propsFor(rand, terrain),
+      beachDirs,
     };
   });
 }

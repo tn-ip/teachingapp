@@ -75,6 +75,27 @@ export function nextStageId(cleared: readonly string[]): string | null {
   return pathStageIds().find((id) => !done.has(id)) ?? null;
 }
 
+/**
+ * Is `stageId` under student mist on the 3D map?
+ *
+ * Mist covers every stage two or more path-steps ahead of the frontier (the
+ * first not-yet-cleared stage). The frontier and the next locked stage stay
+ * visible; cleared stages — including old mid-path stars from the free-pick
+ * era — stay clear of mist no matter where they sit. Teachers never see mist,
+ * and off-map stages (C23) are not misted.
+ */
+export function isMisted(stageId: string, cleared: readonly string[], teacher: boolean): boolean {
+  if (teacher) return false;
+  const ids = pathStageIds();
+  const index = ids.indexOf(stageId);
+  if (index < 0) return false;
+  const done = clearedSet(cleared);
+  if (done.has(stageId)) return false;
+  const frontier = ids.findIndex((id) => !done.has(id));
+  if (frontier < 0) return false;
+  return index >= frontier + 2;
+}
+
 /** One stop for the map UI: visible / cleared / enterable / next. */
 export function stageLock(
   stageId: string,

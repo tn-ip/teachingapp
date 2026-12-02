@@ -4,6 +4,11 @@ Trainer for HKDSE Mathematics Compulsory Part **Paper 2** multiple choice. One m
 
 Open it on an iPad at [https://tn-ip.github.io/teachingapp/](https://tn-ip.github.io/teachingapp/). In Safari, use **Share → Add to Home Screen** so it opens full screen. With no sign-in, progress stays on that iPad in `localStorage`. When Microsoft sign-in is configured, that same progress is saved to the student's account.
 
+The 3D town map uses Kenney's **Nature Kit** for a few cone pines and round bushes
+(`public/assets/kenney-nature/`, CC0 — https://kenney.nl/assets/nature-kit). The
+packed hex tiles, houses, church, tower, statue, fences, wheat and crop rows are
+our own procedural geometry.
+
 ## How a stage works
 
 - Pick any stage. The map is a vertical honeycomb of Junior and Compulsory together, clustered **Easy → Medium → Hard → Untagged**. Easy is an average facility of 70% or higher, Medium is 40–69, Hard is below 40 (tagged questions only). Within a band, higher averages come first. A stage with no tagged facility sits in Untagged at the end. Each hex shows the stage code and chapter title. There are no neighbour lines. Nothing is locked. The map scrolls vertically. The header shows star completion, for example `★ 12 / 42`.

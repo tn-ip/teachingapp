@@ -3,9 +3,11 @@ import { isStudentStage, mapStages } from "../src/bank.ts";
 import {
   canOpenStage,
   canStudentEnter,
+  isMisted,
   nextStageId,
   stageLock,
 } from "../src/stagePath.ts";
+import { AXIAL_DIRS, buildTown, STRIP_WIDTH, threeWideStrip } from "../src/townLayout.ts";
 import {
   CLEAR_RULE,
   clearedStageIds,
@@ -171,5 +173,113 @@ assert.deepEqual(stageLock("C23", [], true), {
   enterable: false,
   next: false,
 });
+
+// --- Linear 3-wide strip layout ---
+const strip = threeWideStrip(ids.length);
+assert.equal(strip.length, ids.length, "one tile per map stage");
+assert.deepEqual(strip[0], { q: 0, r: 0 }, "the path starts at the origin (J11)");
+
+function cubeDistance(a: { q: number; r: number }, b: { q: number; r: number }): number {
+  const dq = b.q - a.q;
+  const dr = b.r - a.r;
+  const ds = -b.q - b.r - (-a.q - a.r);
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
+}
+
+// Consecutive path stages are hex neighbours.
+for (let i = 1; i < strip.length; i += 1) {
+  assert.equal(cubeDistance(strip[i - 1], strip[i]), 1, `path step ${i} is a hex neighbour`);
+}
+
+// No two stages share a tile.
+const seenCoords = new Set<string>();
+for (const coord of strip) {
+  const key = `${coord.q},${coord.r}`;
+  assert.equal(seenCoords.has(key), false, `duplicate tile ${key}`);
+  seenCoords.add(key);
+}
+
+// Not radial: the town is a long thin strip, not a spiral blob.
+let diameter = 0;
+for (let i = 0; i < strip.length; i += 1) {
+  for (let j = i + 1; j < strip.length; j += 1) {
+    diameter = Math.max(diameter, cubeDistance(strip[i], strip[j]));
+  }
+}
+assert.ok(diameter >= 12, `linear strip is long (diameter ${diameter}), not radial`);
+
+// The strip is 3 wide: the shortest straight-line run through the layout is the
+// short axis, and it holds exactly STRIP_WIDTH cells.
+function longestLine(dir: readonly [number, number]): number {
+  const index = new Map<string, number>();
+  for (let i = 0; i < strip.length; i += 1) index.set(`${strip[i].q},${strip[i].r}`, i);
+  let best = 0;
+  for (const p of strip) {
+    let n = 1;
+    let q = p.q + dir[0];
+    let r = p.r + dir[1];
+    while (index.has(`${q},${r}`)) {
+      n += 1;
+      q += dir[0];
+      r += dir[1];
+    }
+    q = p.q - dir[0];
+    r = p.r - dir[1];
+    while (index.has(`${q},${r}`)) {
+      n += 1;
+      q -= dir[0];
+      r -= dir[1];
+    }
+    best = Math.max(best, n);
+  }
+  return best;
+}
+const widths = AXIAL_DIRS.map((dir) => longestLine(dir));
+assert.equal(Math.min(...widths), STRIP_WIDTH, `strip short axis is exactly ${STRIP_WIDTH} wide`);
+
+// buildTown follows the same coordinates and puts J11 first.
+const town = buildTown(mapStages);
+assert.equal(town.length, ids.length);
+assert.equal(town[0].stageId, "J11");
+assert.deepEqual({ q: town[0].q, r: town[0].r }, { q: 0, r: 0 });
+for (let i = 0; i < town.length; i += 1) {
+  assert.equal(town[i].q, strip[i].q, `town[${i}] q matches the strip`);
+  assert.equal(town[i].r, strip[i].r, `town[${i}] r matches the strip`);
+}
+
+// --- Student mist (2+ ahead of the frontier) ---
+// Frontier J11 (0): J11 and the next locked J1 (1) stay visible; J9 (2)+ misted.
+assert.equal(isMisted("J11", [], false), false);
+assert.equal(isMisted("J1", [], false), false);
+assert.equal(isMisted("J9", [], false), true);
+assert.equal(isMisted("J7", [], false), true);
+assert.equal(isMisted("C10", [], false), true);
+
+// Teachers never see mist.
+for (const id of ids) {
+  assert.equal(isMisted(id, [], true), false, `teacher sees ${id} without mist`);
+}
+
+// Clear J11 → frontier J1: J1 and J9 visible, J7 (3) and beyond misted.
+const mistAfterJ11 = clearedStageIds(perfect("J11"));
+assert.equal(isMisted("J11", mistAfterJ11, false), false, "cleared stage stays clear of mist");
+assert.equal(isMisted("J1", mistAfterJ11, false), false);
+assert.equal(isMisted("J9", mistAfterJ11, false), false);
+assert.equal(isMisted("J7", mistAfterJ11, false), true);
+
+// Mid-path stars from the free-pick era stay clear of mist even far ahead.
+const mistMid = clearedStageIds({ J11: ["a", "b"], J9: ["a", "b"] });
+assert.equal(isMisted("J9", mistMid, false), false, "mid-path star stays clear of mist");
+assert.equal(isMisted("J7", mistMid, false), true, "uncleared J7 ahead is misted");
+
+// C23 stays off the map, never misted.
+assert.equal(isMisted("C23", [], false), false);
+assert.equal(isMisted("C23", [], true), false);
+
+// Everything cleared → no mist, no next.
+assert.equal(nextStageId([...ids]), null);
+for (const id of ids) {
+  assert.equal(isMisted(id, [...ids], false), false, `${id} clear of mist once all cleared`);
+}
 
 console.log("stage path checks passed");

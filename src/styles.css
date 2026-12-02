@@ -1571,6 +1571,11 @@ button.hex-practice:focus-visible::before {
   background: rgba(241, 245, 249, 0.9);
 }
 
+.town-tile-misted {
+  opacity: 0.14;
+  pointer-events: none;
+}
+
 .town-tile-next .town-open {
   border-color: var(--primary);
   box-shadow:
