@@ -42,6 +42,7 @@ import { ErrorLogbook } from "./ErrorLogbook";
 import { queueErrorLogEvent } from "./accountSync";
 import { eventForQuestion, eventsForRun, type ErrorLogRow } from "./errorLog";
 import { useAccountSync } from "./useAccountSync";
+import { canOpenStage } from "./stagePath";
 
 type Screen = "map" | "quiz" | "result" | "school" | "logbook";
 
@@ -261,7 +262,9 @@ export function App() {
   }
 
   function openStage(stageId: string) {
-    if (!isStudentStage(stageId)) return;
+    // Locked-path guard: students open only enterable stages, teachers may
+    // jump ahead, and no one opens C23 (isStudentStage is folded in).
+    if (!canOpenStage(stageId, progress.cleared, teacher)) return;
     const resumeOpenPaper =
       run &&
       run.stage === stageId &&
@@ -284,7 +287,7 @@ export function App() {
   }
 
   function beginMapPractice(stageId: string) {
-    if (!isStudentStage(stageId) || !practiceDrillEnabled(stageId)) return;
+    if (!canOpenStage(stageId, progress.cleared, teacher) || !practiceDrillEnabled(stageId)) return;
     if (run && run.stage === stageId && !run.marked && isMapPracticeRun(run)) {
       setScreen("quiz");
       return;
@@ -527,7 +530,9 @@ function StageMap({
         )
       ) : null}
       <p className="lede">
-        Pick any stage. They all stay open. 👋
+        Work through the town in order. 👋
+        <br />
+        🔓 A star (two perfect stage runs) unlocks the next stage; cleared stages stay replayable.
         <br />
         📝 Up to 5 real DSE questions, warming up Easy → Medium → untagged → Hard.
         <br />
@@ -559,6 +564,8 @@ function StageMap({
       <HoneycombMap
         stages={mapStages}
         perfectRuns={progress.perfectRuns}
+        cleared={progress.cleared}
+        teacher={teacher}
         onOpen={onOpen}
         onPractice={onPractice}
       />

@@ -9,3 +9,6 @@ dist
 __pycache__/
 *.pyc
 _j18_ref/
+
+# Visual reference for the hex-town map; not part of the app.
+/tile-town-reference.png
