@@ -7,7 +7,16 @@ import {
   nextStageId,
   stageLock,
 } from "../src/stagePath.ts";
-import { AXIAL_DIRS, buildTown, STRIP_WIDTH, threeWideStrip } from "../src/townLayout.ts";
+import {
+  AXIAL_DIRS,
+  axialToWorld,
+  beachEdge,
+  buildTown,
+  flatEdgeMidpoint,
+  HEX_YAW,
+  STRIP_WIDTH,
+  threeWideStrip,
+} from "../src/townLayout.ts";
 import {
   CLEAR_RULE,
   clearedStageIds,
@@ -245,6 +254,41 @@ assert.deepEqual({ q: town[0].q, r: town[0].r }, { q: 0, r: 0 });
 for (let i = 0; i < town.length; i += 1) {
   assert.equal(town[i].q, strip[i].q, `town[${i}] q matches the strip`);
   assert.equal(town[i].r, strip[i].r, `town[${i}] r matches the strip`);
+}
+
+// --- Hex tile / mist-cap orientation: flat edge against flat edge ---
+// The Three.js cylinder is built pointy-top (a vertex on +Z). The shared tile
+// and mist-cap geometries are yawed by HEX_YAW so a flat edge — not a vertex —
+// faces each axial neighbour direction, matching the flat-top layout.
+assert.equal(HEX_YAW, Math.PI / 6, "tile/cap yaw is exactly 30°");
+
+for (const dir of AXIAL_DIRS) {
+  const mid = flatEdgeMidpoint(dir);
+  const world = axialToWorld(dir[0], dir[1]);
+
+  // A flat-top hex of circumradius 1 meets its neighbour at distance sqrt(3)/2
+  // along the neighbour direction; a vertex would sit at distance 1 instead.
+  assert.ok(
+    Math.abs(Math.hypot(mid.x, mid.z) - Math.sqrt(3) / 2) < 1e-9,
+    `${dir} flat edge midpoint is sqrt(3)/2 from the centre`,
+  );
+
+  // The midpoint is parallel to and points the same way as the axial neighbour
+  // direction, so each tile's flat edge lines up with its neighbour's flat edge.
+  assert.ok(
+    Math.abs(mid.x * world.z - mid.z * world.x) < 1e-9,
+    `${dir} flat edge is parallel to the neighbour direction`,
+  );
+  assert.ok(mid.x * world.x + mid.z * world.z > 0, `${dir} flat edge faces the neighbour`);
+
+  // The beach lip sits at that same midpoint, and its long axis (local X, yawed
+  // by `angle`) runs along the edge, i.e. perpendicular to the outward normal.
+  const edge = beachEdge(dir);
+  assert.equal(edge.cx, mid.x, `${dir} beach midpoint x`);
+  assert.equal(edge.cz, mid.z, `${dir} beach midpoint z`);
+  const len = Math.hypot(mid.x, mid.z);
+  const dot = (mid.x / len) * Math.cos(edge.angle) + (mid.z / len) * -Math.sin(edge.angle);
+  assert.ok(Math.abs(dot) < 1e-9, `${dir} beach lip runs parallel to the edge`);
 }
 
 // --- Student mist (2+ ahead of the frontier) ---

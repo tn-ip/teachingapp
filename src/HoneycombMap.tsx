@@ -7,8 +7,11 @@ import { perfectCount } from "./progress";
 import { isMisted, nextStageId, stageLock, type StageLock } from "./stagePath";
 import { loadKenneyNature, type NatureSet } from "./kenneyNature";
 import {
+  AXIAL_DIRS,
+  beachEdge,
   buildTown,
   HEX_SIZE,
+  HEX_YAW,
   type Landmark,
   type TerrainKind,
   type TownCell,
@@ -45,17 +48,12 @@ const TERRAIN_TOP: Record<TerrainKind, number> = {
 /**
  * Flat-top hex edges that face each axial neighbour direction. A missing
  * neighbour means that edge meets the sea, so a thin sand lip is added there.
- * Offsets are for a circumradius-1 flat-top hex; `angle` is the edge's long-axis
- * rotation around Y.
+ * Derived from the layout (`beachEdge`) so the lip positions and angles always
+ * match the rotated flat-top tile rather than a hand-written table.
  */
-const BEACH_EDGES: Record<string, { cx: number; cz: number; angle: number }> = {
-  "1,-1": { cx: 0.75, cz: -0.433, angle: Math.PI / 3 },
-  "0,-1": { cx: 0, cz: -0.866, angle: 0 },
-  "-1,0": { cx: -0.75, cz: -0.433, angle: -Math.PI / 3 },
-  "-1,1": { cx: -0.75, cz: 0.433, angle: Math.PI / 3 },
-  "0,1": { cx: 0, cz: 0.866, angle: 0 },
-  "1,0": { cx: 0.75, cz: 0.433, angle: -Math.PI / 3 },
-};
+const BEACH_EDGES: Record<string, { cx: number; cz: number; angle: number }> = Object.fromEntries(
+  AXIAL_DIRS.map((dir) => [`${dir[0]},${dir[1]}`, beachEdge(dir)]),
+);
 
 type Props = {
   stages: StageCard[];
@@ -128,8 +126,10 @@ async function createTownScene(town: TownCell[]): Promise<TownSceneBuilt> {
   const cropGeo = track(new THREE.BoxGeometry(0.15, 0.24, 0.15));
   const fenceGeo = track(new THREE.BoxGeometry(0.42, 0.18, 0.05));
   const tileGeo = track(new THREE.CylinderGeometry(TILE_RADIUS, TILE_RADIUS, TILE_DEPTH, 6));
+  tileGeo.rotateY(HEX_YAW);
   const beachGeo = track(new THREE.BoxGeometry(1.06, 0.05, 0.2));
   const mistGeo = track(new THREE.CylinderGeometry(TILE_RADIUS * 1.04, TILE_RADIUS * 1.04, 0.12, 6));
+  mistGeo.rotateY(HEX_YAW);
   const mistMat = track(
     new THREE.MeshLambertMaterial({
       color: 0xdfe8f2,

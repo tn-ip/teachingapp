@@ -57,6 +57,39 @@ export const AXIAL_DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
 ];
 
+/**
+ * Yaw applied around Y to the shared hex tile and mist-cap geometries so a flat
+ * edge (not a vertex) faces each neighbour. Three.js builds a 6-gon cylinder
+ * pointy-top (a vertex sits on +Z); this turns it flat-top to match the flat-top
+ * axial layout above, so packed tiles share whole edges instead of meeting
+ * vertex-to-vertex with star-shaped gaps.
+ */
+export const HEX_YAW = Math.PI / 6;
+
+/**
+ * Flat-edge midpoint (circumradius-1, flat-top) for an axial neighbour
+ * direction. The shared edge sits halfway to the neighbour's centre, i.e. at
+ * distance `sqrt(3)/2` along {@link axialToWorld}(dir).
+ */
+export function flatEdgeMidpoint(dir: readonly [number, number]): { x: number; z: number } {
+  const { x, z } = axialToWorld(dir[0], dir[1], 1);
+  return { x: x / 2, z: z / 2 };
+}
+
+/**
+ * Beach-lip placement for a flat-top hex edge: the midpoint offset plus the
+ * Y-rotation that turns the lip's long axis parallel to the edge (perpendicular
+ * to the outward normal `dir`). Offsets are for a circumradius-1 flat-top hex.
+ */
+export function beachEdge(dir: readonly [number, number]): {
+  cx: number;
+  cz: number;
+  angle: number;
+} {
+  const { x, z } = flatEdgeMidpoint(dir);
+  return { cx: x, cz: z, angle: Math.atan2(x, z) };
+}
+
 type Cube = readonly [number, number, number];
 
 function cubeAdd(a: Cube, b: Cube): Cube {
