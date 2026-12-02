@@ -6,13 +6,13 @@
  * `enabledStages` is the only student-facing switch. J11 Simultaneous
  * equations, J9 Factorization, expansion, J1 Change of subjects, J7
  * Indices, J2 Significant figure, J4 Percentage, J8 Identities, J18
- * Sequences, and C11 Variations are on.
+ * Sequences, C11 Variations, and C17 Inequalities in one unknown are on.
  * The green Practice label on those hexes is its own tap: three questions
  * drawn from that stage's pool. Every other stage stays hidden: no map badge,
  * no practice button, and no post-wrong drills.
  */
 export const PRACTICE_DRILL_ENABLED = {
-  enabledStages: ["J11", "J9", "J1", "J7", "J2", "J18", "C11", "J4", "J8"],
+  enabledStages: ["J11", "J9", "J1", "J7", "J2", "J18", "C11", "J4", "J8", "C17"],
 } as const;
 
 export function practiceDrillEnabled(stageId: string | null | undefined): boolean {

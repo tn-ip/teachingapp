@@ -64,11 +64,15 @@ export function ErrorLogbook({ userId, studentName, readOnly, onBack, onRetry }:
   }, [rows]);
 
   const conceptOptions = useMemo(() => {
-    const seen = new Set<string>();
+    const seen = new Map<string, { key: string; stageId: string; code: string }>();
     for (const row of rows) {
-      if (row.concept) seen.add(row.concept);
+      if (!row.concept) continue;
+      const key = `${row.stage_id}|${row.concept}`;
+      if (!seen.has(key)) {
+        seen.set(key, { key, stageId: row.stage_id, code: row.concept });
+      }
     }
-    return [...seen].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    return [...seen.values()].sort((a, b) => a.key.localeCompare(b.key, "en", { numeric: true }));
   }, [rows]);
 
   const visible = useMemo(() => {
@@ -76,7 +80,7 @@ export function ErrorLogbook({ userId, studentName, readOnly, onBack, onRetry }:
     return rows
       .filter((row) => {
         if (stageId && row.stage_id !== stageId) return false;
-        if (concept && row.concept !== concept) return false;
+        if (concept && `${row.stage_id}|${row.concept}` !== concept) return false;
         if (status !== "all" && row.status !== status) return false;
         return true;
       })
@@ -140,9 +144,9 @@ export function ErrorLogbook({ userId, studentName, readOnly, onBack, onRetry }:
               onChange={(event) => setConcept(event.target.value)}
             >
               <option value="">All concepts</option>
-              {conceptOptions.map((code) => (
-                <option key={code} value={code}>
-                  {conceptLabel(code)}
+              {conceptOptions.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {conceptLabel(option.code, option.stageId)}
                 </option>
               ))}
             </select>
@@ -181,7 +185,7 @@ export function ErrorLogbook({ userId, studentName, readOnly, onBack, onRetry }:
                   <p className="logbook-identity">
                     <strong>{row.stage_id}</strong> · {identity}
                   </p>
-                  <p className="logbook-concept">{conceptLabel(row.concept)}</p>
+                  <p className="logbook-concept">{conceptLabel(row.concept, row.stage_id)}</p>
                   {!readOnly && onRetry && question ? (
                     <button type="button" className="ghost logbook-retry" onClick={() => onRetry(row)}>
                       Retry

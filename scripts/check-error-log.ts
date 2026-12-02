@@ -10,6 +10,7 @@ import {
   type ErrorEvent,
 } from "../src/errorLog.ts";
 import { generatedQuestions } from "../src/drillPools.ts";
+import { skillsForStem } from "../src/drillPick.ts";
 import {
   choiceOrder,
   emptyProgress,
@@ -162,6 +163,44 @@ assert.equal(
 assert.equal(conceptLabel(null), "Unmapped");
 assert.equal(conceptLabel("ID2"), "ID2 · Ratio");
 assert.equal(conceptLabel("ZZZ"), "ZZZ");
+
+// J7 vs C17 label clash: I1–I6 stay Indices wording on J7 and inequality
+// wording on C17. C17 must never render any Indices phrase.
+assert.equal(conceptLabel("I1", "J7"), "I1 · Letter base with a power");
+assert.equal(conceptLabel("I3", "J7"), "I3 · Negative index");
+assert.equal(conceptLabel("I6", "J7"), "I6 · Reciprocal of a power");
+const INDICES_PHRASES = [
+  "Letter base",
+  "Negative index",
+  "Reciprocal",
+  "Integer bases",
+  "Same-base",
+  "Quotient with a letter",
+];
+for (const code of ["I1", "I2", "I3", "I4", "I5", "I6"]) {
+  const label = conceptLabel(code, "C17");
+  assert.ok(!INDICES_PHRASES.some((phrase) => label.includes(phrase)), `${code} ${label}`);
+}
+assert.equal(conceptLabel("I1", "C17"), "I1 · Compound AND");
+assert.equal(conceptLabel("I2", "C17"), "I2 · Compound OR");
+assert.equal(conceptLabel("I3", "C17"), "I3 · Chained inequality");
+assert.equal(conceptLabel("I4", "C17"), "I4 · Least / greatest integer");
+assert.equal(conceptLabel("I5", "C17"), "I5 · Double inequality");
+assert.equal(conceptLabel("I6", "C17"), "I6 · Range of k");
+
+// conceptForQuestion is stage-aware for C17 bank stems.
+const c17Sample9 = questionById("C17-sample-q9");
+const c17Sample8 = questionById("C17-sample-q8");
+const c17q2019 = questionById("C17-2019-q7");
+const c17q2021 = questionById("C17-2021-q37");
+assert.ok(c17Sample9 && c17Sample8 && c17q2019 && c17q2021);
+assert.equal(conceptForQuestion(c17Sample9), "I1");
+assert.equal(conceptForQuestion(c17q2019), "I4");
+assert.equal(conceptForQuestion(c17Sample8), null);
+assert.equal(conceptForQuestion(c17q2021), "I6");
+// A C17 "and" stem is classified under C17, never passed through skillsJ7.
+assert.deepEqual(skillsForStem("J7", c17Sample9.stem), []);
+assert.deepEqual(skillsForStem("C17", c17Sample9.stem), ["I1"]);
 
 // Generated items carry their archetype as the concept.
 const generated = generatedQuestions("J8")[0];

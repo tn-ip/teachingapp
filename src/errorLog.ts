@@ -232,10 +232,27 @@ const CONCEPT_LABELS: Record<string, string> = {
   V5: "Which are true",
 };
 
-/** `ID2 · Ratio`, the bare code when unmapped in the map, or `Unmapped`. */
-export function conceptLabel(code: string | null): string {
+/**
+ * C17 Inequalities in one unknown. The I1–I6 codes collide with the J7
+ * Indices labels above, so these are used only when the row's stage is C17.
+ */
+const C17_CONCEPT_LABELS: Record<string, string> = {
+  I1: "Compound AND",
+  I2: "Compound OR",
+  I3: "Chained inequality",
+  I4: "Least / greatest integer",
+  I5: "Double inequality",
+  I6: "Range of k",
+};
+
+/**
+ * `ID2 · Ratio`, the bare code when unmapped in the map, or `Unmapped`.
+ * `stageId` disambiguates the J7 Indices vs C17 Inequalities I1–I6 labels;
+ * omitted (or J7) keeps the J7 Indices wording for backward compatibility.
+ */
+export function conceptLabel(code: string | null, stageId?: string | null): string {
   if (!code) return "Unmapped";
-  const label = CONCEPT_LABELS[code];
+  const label = stageId === "C17" ? C17_CONCEPT_LABELS[code] : CONCEPT_LABELS[code];
   return label ? `${code} · ${label}` : code;
 }
 
