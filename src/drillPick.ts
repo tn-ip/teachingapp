@@ -4,9 +4,10 @@
  * Archetypes are the pool `tpl` values (J10 map scale is M1–M3; ratio and rate are R1–R3).
  * A miss maps onto those tags only when the stem is a clear example of that pattern.
  * Anything else is left untagged. For stages other than J1, J2, J4, J7, J8,
- * J9, J11, J18, and C11, an untagged miss still shuffles the whole pool. J1,
- * J2, J4, J7, J8, J9, J11, J18, and C11 do not: each wrong bank question draws
- * exactly two items of its own tag, or a Choose bucket, or nothing.
+ * J9, J11, J18, C11, and C17, an untagged miss still shuffles the whole pool.
+ * J1, J2, J4, J7, J8, J9, J11, J18, C11, and C17 do not: each wrong bank
+ * question draws exactly two items of its own tag, or a Choose bucket, or
+ * nothing.
  *
  * Anti-adjacent is the stronger rule for that five-item draw: the next item
  * is a different tpl whenever another one is still available. One matched tag
@@ -15,7 +16,7 @@
  * drill takes Easy archetypes before Medium and Hard. A filler is the easiest
  * different archetype still available. J7–J9 items have no band, so this
  * tie-break does not change those draws. The J1, J2, J4, J7, J8, J9, J11,
- * J18, and C11 remedial pairs do not use that five-item draw.
+ * J18, C11, and C17 remedial pairs do not use that five-item draw.
  *
  * J7 Indices
  * - I6 reciprocal of a power, times another power: (1/9^555)·3^444
@@ -192,8 +193,26 @@
  * new P tag is invented for them. Teaching App will ask DSE Math Check +
  * Weekly Question Generator for unmatched stems.
  *
+ * C17 Inequalities in one unknown
+ * - I4 least / greatest / smallest / largest integer satisfying
+ * - I1 a compound AND of two inequalities ("The solution of … and …")
+ * - I2 a compound OR of two inequalities ("The solution of … or …")
+ * - I3 a chained inequality whose middle term is a constant (2014
+ *   `−3x < 6 < 2x` form, px < m < qx)
+ * - I5 any other double / two-expression compound with no and/or
+ *   (`a < bx+c ≤ d`, `expr1 < expr2 ≤ expr3`)
+ * - I6 "range of (values of) k" and/or "for any" real x
+ * The three Practice bags are mutually exclusive and fold at pick time
+ * (like J8, not C11's single primary): I3|I5, I1|I2|I4, and I6 alone. There
+ * is no Practice Choose bucket for C17. A stem that matches none of those
+ * is left unmatched; those two slots are skipped and pinged. They are not
+ * filled from the rest of the pool, and no new I tag is invented. Teaching
+ * App will ask DSE Math Check + Weekly Question Generator for unmatched
+ * stems. Note: C17 I1–I6 are inequality tags and must never be read as J7
+ * Indices tags (stage-aware labeling keeps them apart).
+ *
  * J16 Statistics, J19 S3 Probability, C2 Quadratic equations (II),
- * C3 Functions and Graphs, C4 Polynomials, and C17 Inequalities
+ * C3 Functions and Graphs, and C4 Polynomials
  * - no tag. A miss warms up the whole pool Easy, then Medium, then Hard,
  *   the same way an unmapped stage drill does.
  *
@@ -221,6 +240,7 @@ export function skillsForStem(stageId: string, stem: string): string[] {
   if (stageId === "J10") return skillsJ10(stem);
   if (stageId === "J11") return skillsJ11(stem);
   if (stageId === "C11") return skillsC11(stem);
+  if (stageId === "C17") return skillsC17(stem);
   return [];
 }
 
@@ -1284,6 +1304,118 @@ function c11VlFamily(stem: string, prose: string): string[] {
   if (/\bwhen\b/.test(prose)) tags.push("V1");
   if (tags.length === 0) return ["V1", "V3", "V5"];
   return [c11PrimaryTag(tags)];
+}
+
+/* ------------------------------------------------------------------ */
+/* C17 Inequalities in one unknown (I1–I6; NOT J7 Indices)            */
+/* ------------------------------------------------------------------ */
+
+/** The C17 Practice bag for one inequality tag. Null when not a C17 tag. */
+function c17BagOf(tag: string): string | null {
+  if (tag === "I3" || tag === "I5") return "A";
+  if (tag === "I1" || tag === "I2" || tag === "I4") return "B";
+  if (tag === "I6") return "C";
+  return null;
+}
+
+/** Lowercased C17 stem with `\(` / `\)` delimiters dropped, whitespace collapsed. */
+function c17Prose(stem: string): string {
+  return stem
+    .replace(/\\\(|\\\)/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * The part of a C17 stem between "solution of" / "compound inequality" and
+ * the answer "is". Empty when the stem has neither phrasing.
+ */
+function c17Region(stem: string): string {
+  const prose = c17Prose(stem);
+  const sol = prose.indexOf("solution of");
+  const comp = prose.indexOf("compound inequality");
+  let start = -1;
+  if (sol >= 0) start = sol + "solution of".length;
+  else if (comp >= 0) start = comp + "compound inequality".length;
+  if (start < 0) return "";
+  let region = prose.slice(start).trim();
+  const is = region.indexOf(" is");
+  if (is >= 0) region = region.slice(0, is);
+  return region.trim();
+}
+
+const C17_INEQ_OP = /\\leq|\\geq|\\le|\\ge|≤|≥|<|>/g;
+
+/**
+ * Chained / double reading of the compound region: two inequality operators
+ * in one compound (three parts) with no "and" or "or". I3 when the middle
+ * term is a constant (2014 `px < m < qx` form), I5 otherwise.
+ */
+function c17Chained(region: string): "I3" | "I5" | null {
+  const parts = region.split(C17_INEQ_OP);
+  if (parts.length - 1 < 2) return null;
+  const middle = parts[1] ?? "";
+  return /[a-zα-ω]/i.test(middle) ? "I5" : "I3";
+}
+
+/**
+ * I tags a C17 stem actually shows. Soft duals stay on the pedigree:
+ * - I4 least / greatest / smallest / largest integer satisfying
+ * - I1 a compound AND of two inequalities ("The solution of … and …")
+ * - I2 a compound OR of two inequalities ("The solution of … or …")
+ * - I3 a chained inequality with a constant middle term
+ * - I5 any other double / two-expression compound with no and/or
+ * - I6 "range of (values of) k" and/or "for any" real x
+ * The three bags are mutually exclusive: a stem that hits cues from two
+ * bags is left unmatched rather than dumped into one.
+ */
+function skillsC17(stem: string): string[] {
+  const prose = c17Prose(stem);
+  const region = c17Region(stem);
+  const tags: string[] = [];
+  if (/\b(?:least|greatest|smallest|largest) integer\b/.test(prose)) tags.push("I4");
+  if (/\brange of (?:values of )?k\b/.test(prose) || /for any (?:real(?: number)? )?x\b/.test(prose)) {
+    tags.push("I6");
+  }
+  if (region) {
+    if (/\band\b/.test(region)) tags.push("I1");
+    else if (/\bor\b/.test(region)) tags.push("I2");
+    else {
+      const chained = c17Chained(region);
+      if (chained) tags.push(chained);
+    }
+  }
+  const bags = new Set(tags.map(c17BagOf).filter((bag): bag is string => bag != null));
+  if (bags.size > 1) return [];
+  return tags;
+}
+
+/**
+ * I tags for one C17 bank stem, folded into one of the three locked Practice
+ * bags at pick time (like J8, not C11's single primary tpl). I3 or I5 folds
+ * into the double/chained bag; I1, I2, or I4 folds into the and/or/least-
+ * integer bag; I6 is its own range-of-k bag. There is no Practice Choose
+ * bucket. A stem that matches none of those returns null.
+ * Teaching App will ask DSE Math Check + Weekly Question Generator for
+ * unmatched stems. Do not invent a new I tag for them.
+ */
+export function c17MissTarget(stem: string): MissTarget | null {
+  const skills = skillsForStem("C17", stem);
+  if (skills.includes("I3") || skills.includes("I5")) return { tpls: ["I3", "I5"], via: "skill" };
+  if (skills.includes("I1") || skills.includes("I2") || skills.includes("I4")) {
+    return { tpls: ["I1", "I2", "I4"], via: "skill" };
+  }
+  if (skills.includes("I6")) return { tpls: ["I6"], via: "skill" };
+  return null;
+}
+
+/** C17 remedial pairs. See {@link planMappedMisses}. */
+export function planC17Misses<T extends PoolItem>(
+  misses: readonly PlannedMiss[],
+  pool: readonly T[],
+  random: () => number = Math.random,
+): MissPlan {
+  return planMappedMisses(misses, pool, c17MissTarget, random);
 }
 
 const J4_SKILLS = ["P1", "P2", "P3", "P4", "P5", "P6"] as const;
