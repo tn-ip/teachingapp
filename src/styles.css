@@ -376,9 +376,9 @@ button:active:not(:disabled),
   clip-path: var(--hex-clip);
 }
 
-.hex:has(.hex-open:hover) { transform: translateY(-1px); }
+.hex:has(.hex-open:hover:not(:disabled)) { transform: translateY(-1px); }
 
-.hex:has(.hex-open:active) { transform: scale(0.98); }
+.hex:has(.hex-open:active:not(:disabled)) { transform: scale(0.98); }
 
 button.hex-open {
   position: absolute;
@@ -409,7 +409,7 @@ button.hex-open:focus-visible { outline: none; }
   transition: filter var(--ease);
 }
 
-.hex:has(.hex-open:hover) .hex-svg {
+.hex:has(.hex-open:hover:not(:disabled)) .hex-svg {
   filter:
     drop-shadow(0 2px 3px rgba(15, 23, 42, 0.06))
     drop-shadow(0 12px 22px rgba(79, 70, 229, 0.1));
@@ -426,7 +426,7 @@ button.hex-open:focus-visible { outline: none; }
     stroke-width var(--ease);
 }
 
-.hex:has(.hex-open:hover) .hex-svg polygon { stroke: #a5b4fc; }
+.hex:has(.hex-open:hover:not(:disabled)) .hex-svg polygon { stroke: #a5b4fc; }
 
 .hex:has(.hex-open:focus-visible) .hex-svg polygon {
   stroke: var(--primary);
@@ -495,6 +495,64 @@ button.hex-open:focus-visible { outline: none; }
   font-size: max(16px, calc(var(--hex-w) * 0.16));
   font-weight: 700;
   line-height: 1;
+}
+
+/* --- Band lock: dimmed vs misted ---------------------------------- */
+
+.hex-band-lock {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  color: var(--muted-foreground);
+  font-size: 0.85em;
+}
+
+/* Next locked band: muted fill, lowered opacity, titles still readable. */
+.hex-locked.dim {
+  opacity: 0.66;
+}
+
+.hex-locked.dim .hex-svg polygon {
+  fill: var(--muted);
+  stroke: var(--border);
+}
+
+.hex-locked.dim .hex-code,
+.hex-locked.dim .hex-title {
+  color: var(--muted-foreground);
+}
+
+.hex-locked.dim .hex-halfway {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+/* Band after the next locked band: frosted veil, faded labels. */
+.hex-locked.mist .hex-svg polygon {
+  fill: var(--muted);
+  stroke: var(--border);
+}
+
+.hex-locked.mist .hex-code,
+.hex-locked.mist .hex-title {
+  color: var(--muted-foreground);
+  opacity: 0.78;
+}
+
+.hex-locked.mist .hex-halfway {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.hex-locked.mist::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  clip-path: var(--hex-clip);
+  background: rgba(248, 250, 252, 0.58);
+  -webkit-backdrop-filter: blur(3px) saturate(0.75);
+  backdrop-filter: blur(3px) saturate(0.75);
 }
 
 button.hex-practice {
@@ -1377,8 +1435,8 @@ button.hex-practice:focus-visible::before {
   }
 
   button:active:not(:disabled),
-  .hex:has(.hex-open:hover),
-  .hex:has(.hex-open:active),
+  .hex:has(.hex-open:hover:not(:disabled)),
+  .hex:has(.hex-open:active:not(:disabled)),
   .solution-source:active {
     transform: none;
   }
