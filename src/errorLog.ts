@@ -230,6 +230,13 @@ const CONCEPT_LABELS: Record<string, string> = {
   V3: "Partial variation",
   V4: "Percentage change",
   V5: "Which are true",
+  // J16 Statistics
+  ST1: "List median",
+  ST2: "Combined / remaining mean",
+  ST3: "Mean and mode to median",
+  ST4: "Mean / median / mode statements",
+  ST5: "Pie chart",
+  ST6: "Small-list mean / mode / range",
 };
 
 /**
@@ -246,13 +253,34 @@ const C17_CONCEPT_LABELS: Record<string, string> = {
 };
 
 /**
+ * J16 Statistics. The ST1–ST6 codes do not collide with another stage's
+ * codes today, so these mirror {@link CONCEPT_LABELS}. They are kept
+ * stage-aware so a later ST collision cannot silently reuse another stage's
+ * wording.
+ */
+const J16_CONCEPT_LABELS: Record<string, string> = {
+  ST1: "List median",
+  ST2: "Combined / remaining mean",
+  ST3: "Mean and mode to median",
+  ST4: "Mean / median / mode statements",
+  ST5: "Pie chart",
+  ST6: "Small-list mean / mode / range",
+};
+
+/**
  * `ID2 · Ratio`, the bare code when unmapped in the map, or `Unmapped`.
- * `stageId` disambiguates the J7 Indices vs C17 Inequalities I1–I6 labels;
- * omitted (or J7) keeps the J7 Indices wording for backward compatibility.
+ * `stageId` disambiguates the J7 Indices vs C17 Inequalities I1–I6 labels and
+ * the J16 Statistics ST1–ST6 labels; omitted (or J7) keeps the J7 Indices
+ * wording for backward compatibility.
  */
 export function conceptLabel(code: string | null, stageId?: string | null): string {
   if (!code) return "Unmapped";
-  const label = stageId === "C17" ? C17_CONCEPT_LABELS[code] : CONCEPT_LABELS[code];
+  const label =
+    stageId === "C17"
+      ? C17_CONCEPT_LABELS[code]
+      : stageId === "J16"
+        ? J16_CONCEPT_LABELS[code]
+        : CONCEPT_LABELS[code];
   return label ? `${code} · ${label}` : code;
 }
 
