@@ -13,6 +13,7 @@ import {
   type Question,
 } from "./bank";
 import { HoneycombMap } from "./HoneycombMap";
+import { canEnterStage } from "./bandUnlock";
 import { isPracticeDrillRun, practiceDrillEnabled } from "./features";
 import { AccountBar } from "./AccountBar";
 import { J18Figure } from "./J18Figure";
@@ -273,6 +274,7 @@ export function App() {
       setScreen("quiz");
       return;
     }
+    if (!canEnterStage(mapStages, progress.perfectRuns, teacher, stageId)) return;
     const next = startRun(progress, stageId, "stage");
     if (next) update(next, "quiz");
   }
@@ -289,6 +291,7 @@ export function App() {
       setScreen("quiz");
       return;
     }
+    if (!canEnterStage(mapStages, progress.perfectRuns, teacher, stageId)) return;
     const next = startMapPractice(progress, stageId);
     if (next) update(next, "quiz");
   }
@@ -527,7 +530,11 @@ function StageMap({
         )
       ) : null}
       <p className="lede">
-        Pick any stage. They all stay open. 👋
+        {teacher ? (
+          <>Pick any stage. You can open any stage. 👋</>
+        ) : (
+          <>Finish each band to unlock the next. 👋 Star every Easy stage to open Medium, then every Medium stage to open Hard.</>
+        )}
         <br />
         📝 Up to 5 real DSE questions, warming up Easy → Medium → untagged → Hard.
         <br />
@@ -559,6 +566,7 @@ function StageMap({
       <HoneycombMap
         stages={mapStages}
         perfectRuns={progress.perfectRuns}
+        teacher={teacher}
         onOpen={onOpen}
         onPractice={onPractice}
       />

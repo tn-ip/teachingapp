@@ -1,12 +1,13 @@
 # DSE Maths Paper 2 trainer
 
-Trainer for HKDSE Mathematics Compulsory Part **Paper 2** multiple choice. One map holds the Junior stages and Compulsory chapters 1–23. Any stage can be started. Nothing is locked behind clearing another stage.
+Trainer for HKDSE Mathematics Compulsory Part **Paper 2** multiple choice. One map holds the Junior stages and Compulsory chapters 1–23. Students start with every **Easy** stage open, unlock **Medium** by starring every Easy stage, and unlock **Hard** by starring every Medium stage. Teachers can open any stage.
 
 Open it on an iPad at [https://tn-ip.github.io/teachingapp/](https://tn-ip.github.io/teachingapp/). In Safari, use **Share → Add to Home Screen** so it opens full screen. With no sign-in, progress stays on that iPad in `localStorage`. When Microsoft sign-in is configured, that same progress is saved to the student's account.
 
 ## How a stage works
 
-- Pick any stage. The map is a vertical honeycomb of Junior and Compulsory together, clustered **Easy → Medium → Hard → Untagged**. Easy is an average facility of 70% or higher, Medium is 40–69, Hard is below 40 (tagged questions only). Within a band, higher averages come first. A stage with no tagged facility sits in Untagged at the end. Each hex shows the stage code and chapter title. There are no neighbour lines. Nothing is locked. The map scrolls vertically. The header shows star completion, for example `★ 12 / 42`.
+- Pick any stage. The map is a vertical honeycomb of Junior and Compulsory together, clustered **Easy → Medium → Hard → Untagged**. Easy is an average facility of 70% or higher, Medium is 40–69, Hard is below 40 (tagged questions only). Within a band, higher averages come first. A stage with no tagged facility sits in Untagged at the end. Each hex shows the stage code and chapter title. There are no neighbour lines. The map scrolls vertically. The header shows star completion, for example `★ 12 / 42`.
+- Stages unlock by band, not one at a time. **Easy** is open from the start. **Medium** opens once every Easy stage is starred, and **Hard** opens once every Medium stage is starred (which also needs every Easy stage starred first). The next locked band is **dimmed** — muted but still readable — and the band after that is **misted** — frosted, fogged, and faded. An already-starred stage inside a locked band stays tappable so it can be replayed, but that star does not unlock the rest of the band. The lock is enforced in the hex button and in the open-stage and practice handlers, not just hidden behind CSS. Practice does not unlock anything. A teacher sees the whole map with no dim and no mist and can open any stage.
 - J6 is not in the bank, so the map skips it. C23 Use and abuse of statistics stays in the question bank and the worked solutions, and it is not on the student map. Students cannot start it. The star total does not count it.
 - A stage run is up to **5 real DSE questions** from that stage. If the stage has fewer than 5, the run uses all of them.
 - The run warms up **Easy → Medium → Unknown → Hard**, filling from the easier pool first. Each question shows a light difficulty chip (Easy, Medium, Hard, or — when the facility is not tagged yet).
@@ -102,7 +103,7 @@ The two-perfect rule starts everyone at 0 stars. A save or `stage_clears` row fr
 
 The per-question timer is not stored, so `run_history.elapsed_ms` is empty.
 
-A signed-in teacher (`profiles.role` is `teacher`) sees **School progress** at the top of the stage map. That list is the whole school: each student’s display name (email underneath when both exist), their star count, and the stages they have starred. Search by name, or show only students who starred one stage. A single perfect run is not a star, so it does not appear here. Students never see the button. If the role cannot be read, the app treats the account as a student. No class group is required.
+A signed-in teacher (`profiles.role` is `teacher`) sees **School progress** at the top of the stage map. That list is the whole school: each student’s display name (email underneath when both exist), their star count, and the stages they have starred. Search by name, or show only students who starred one stage. A single perfect run is not a star, so it does not appear here. Students never see the button. If the role cannot be read, the app treats the account as a student. No class group is required. On the map itself a teacher sees every stage with no dim or mist and can open any stage (C23 stays hidden for everyone).
 
 ## Develop
 

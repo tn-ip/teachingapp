@@ -13,6 +13,7 @@ import {
   type HoneycombLayout,
 } from "./honeycomb";
 import { perfectCount } from "./progress";
+import { bandState, type BandState } from "./bandUnlock";
 
 const BANDS: { id: Difficulty; label: string }[] = [
   { id: "easy", label: "Easy" },
@@ -27,11 +28,12 @@ const HEX_POINTS = "50,3.46 96.5,30.33 96.5,85.14 50,112.01 3.5,85.14 3.5,30.33"
 type Props = {
   stages: StageCard[];
   perfectRuns: Record<string, string[]>;
+  teacher: boolean;
   onOpen: (stageId: string) => void;
   onPractice: (stageId: string) => void;
 };
 
-export function HoneycombMap({ stages, perfectRuns, onOpen, onPractice }: Props) {
+export function HoneycombMap({ stages, perfectRuns, teacher, onOpen, onPractice }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -68,6 +70,7 @@ export function HoneycombMap({ stages, perfectRuns, onOpen, onPractice }: Props)
             const starredCount = group.stages.filter(
               (stage) => perfectCount(perfectRuns, stage.id) >= 2,
             ).length;
+            const state = bandState(stages, perfectRuns, teacher, group.id);
             return (
               <section
                 key={group.id}
@@ -81,6 +84,11 @@ export function HoneycombMap({ stages, perfectRuns, onOpen, onPractice }: Props)
                     {group.label}
                   </h2>
                   <p className="hex-band-count">
+                    {state === "open" ? null : (
+                      <span className="hex-band-lock" aria-hidden="true" title="Locked">
+                        🔒
+                      </span>
+                    )}
                     ★ {starredCount} / {group.stages.length}
                   </p>
                 </div>
@@ -88,6 +96,8 @@ export function HoneycombMap({ stages, perfectRuns, onOpen, onPractice }: Props)
                   layout={layout}
                   stages={group.stages}
                   bandLabel={group.label}
+                  bandState={state}
+                  teacher={teacher}
                   perfectRuns={perfectRuns}
                   onOpen={onOpen}
                   onPractice={onPractice}
@@ -104,6 +114,8 @@ function HoneycombCluster({
   layout,
   stages,
   bandLabel,
+  bandState,
+  teacher,
   perfectRuns,
   onOpen,
   onPractice,
@@ -111,6 +123,8 @@ function HoneycombCluster({
   layout: HoneycombLayout;
   stages: StageCard[];
   bandLabel: string;
+  bandState: BandState;
+  teacher: boolean;
   perfectRuns: Record<string, string[]>;
   onOpen: (stageId: string) => void;
   onPractice: (stageId: string) => void;
@@ -132,6 +146,10 @@ function HoneycombCluster({
           const starred = perfects >= 2;
           const halfway = perfects === 1;
           const practice = practiceDrillEnabled(stage.id) && hasGeneratedPool(stage.id);
+          // A locked band still lets an already-starred stage be replayed.
+          const enterable = teacher || starred || bandState === "open";
+          const locked = !enterable;
+          const practiceShown = practice && !locked;
           return (
             <li
               key={stage.id}
@@ -144,7 +162,12 @@ function HoneycombCluster({
               }}
             >
               <div
-                className={starred || halfway ? "hex has-mark" : "hex"}
+                className={[
+                  starred || halfway ? "hex has-mark" : "hex",
+                  locked ? (bandState === "misted" ? "hex-locked mist" : "hex-locked dim") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 data-stage={stage.id}
                 data-perfects={perfects}
               >
@@ -155,7 +178,9 @@ function HoneycombCluster({
                   type="button"
                   className="hex-open"
                   onClick={() => onOpen(stage.id)}
-                  aria-label={hexLabel(stage, bandLabel, perfects, practice)}
+                  disabled={locked}
+                  aria-disabled={locked}
+                  aria-label={hexLabel(stage, bandLabel, perfects, practiceShown, locked)}
                 />
                 <span className="hex-body">
                   <span className="hex-code" aria-hidden="true">
@@ -178,7 +203,7 @@ function HoneycombCluster({
                 {/* Sibling of .hex-open, not inside .hex-body. That span is
                     pointer-events: none, and iPad Safari then gives the tap to
                     the full-hex overlay underneath. */}
-                {practice ? (
+                {practiceShown ? (
                   <button
                     type="button"
                     className="hex-practice"
@@ -205,6 +230,7 @@ function hexLabel(
   bandLabel: string,
   perfects: number,
   practice: boolean,
+  locked: boolean,
 ): string {
   const facility =
     stage.averageFacility != null
@@ -213,5 +239,12 @@ function hexLabel(
   const state =
     perfects >= 2 ? "Starred." : perfects === 1 ? "One of two perfect runs." : "No star yet.";
   const practiceText = practice ? " Practice available." : "";
-  return `${stage.id} ${stage.title}. ${bandLabel}. ${facility} ${stage.questionCount} in the bank. ${state}${practiceText}`;
+  const lockedText = locked ? ` Locked: ${lockReason(stage)}` : "";
+  return `${stage.id} ${stage.title}. ${bandLabel}. ${facility} ${stage.questionCount} in the bank. ${state}${practiceText}${lockedText}`;
+}
+
+function lockReason(stage: StageCard): string {
+  if (stage.band === "medium") return "star every Easy stage to unlock Medium.";
+  if (stage.band === "hard") return "star every Medium stage to unlock Hard.";
+  return "this band is not on the unlock path.";
 }
