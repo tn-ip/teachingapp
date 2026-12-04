@@ -4,8 +4,8 @@
  * Archetypes are the pool `tpl` values (J10 map scale is M1–M3; ratio and rate are R1–R3).
  * A miss maps onto those tags only when the stem is a clear example of that pattern.
  * Anything else is left untagged. For stages other than J1, J2, J4, J7, J8,
- * J9, J11, J18, C11, and C17, an untagged miss still shuffles the whole pool.
- * J1, J2, J4, J7, J8, J9, J11, J18, C11, and C17 do not: each wrong bank
+ * J9, J11, J16, J18, C11, and C17, an untagged miss still shuffles the whole pool.
+ * J1, J2, J4, J7, J8, J9, J11, J16, J18, C11, and C17 do not: each wrong bank
  * question draws exactly two items of its own tag, or a Choose bucket, or
  * nothing.
  *
@@ -16,7 +16,7 @@
  * drill takes Easy archetypes before Medium and Hard. A filler is the easiest
  * different archetype still available. J7–J9 items have no band, so this
  * tie-break does not change those draws. The J1, J2, J4, J7, J8, J9, J11,
- * J18, C11, and C17 remedial pairs do not use that five-item draw.
+ * J16, J18, C11, and C17 remedial pairs do not use that five-item draw.
  *
  * J7 Indices
  * - I6 reciprocal of a power, times another power: (1/9^555)·3^444
@@ -211,7 +211,23 @@
  * stems. Note: C17 I1–I6 are inequality tags and must never be read as J7
  * Indices tags (stage-aware labeling keeps them apart).
  *
- * J16 Statistics, J19 S3 Probability, C2 Quadratic equations (II),
+ * J16 Statistics
+ * - ST5 a pie chart (an angle ↔ amount read, or a comparison of two pie charts)
+ * - ST4 I/II/III statements about the mean / median / mode of a list
+ * - ST3 the mean and the mode are given and the median is asked
+ * - ST2 a combined mean of two groups, or the mean of a remaining group
+ * - ST1 a stem-and-leaf median, or the median of an ordered list
+ * - ST6 a small-list mean, mode, or range
+ * The four Practice bags are mutually exclusive and fold at pick time (like
+ * C17, not C11's single primary): ST1|ST6, ST2 alone, ST3|ST4, and ST5
+ * alone. There is no Practice Choose bucket for J16. A stem that matches
+ * none of those is left unmatched; those two slots are skipped and pinged.
+ * They are not filled from the rest of the pool, and no new ST tag is
+ * invented. Teaching App will ask DSE Math Check + Weekly Question Generator
+ * for unmatched stems. ST1 and ST6 are one bag, so an ordered-list or
+ * stem-and-leaf median that is not an ST3/ST4 reading prefers ST1 over ST6.
+ *
+ * J19 S3 Probability, C2 Quadratic equations (II),
  * C3 Functions and Graphs, and C4 Polynomials
  * - no tag. A miss warms up the whole pool Easy, then Medium, then Hard,
  *   the same way an unmapped stage drill does.
@@ -239,6 +255,7 @@ export function skillsForStem(stageId: string, stem: string): string[] {
   if (stageId === "J9") return skillsJ9(stem);
   if (stageId === "J10") return skillsJ10(stem);
   if (stageId === "J11") return skillsJ11(stem);
+  if (stageId === "J16") return skillsJ16(stem);
   if (stageId === "C11") return skillsC11(stem);
   if (stageId === "C17") return skillsC17(stem);
   return [];
@@ -1416,6 +1433,95 @@ export function planC17Misses<T extends PoolItem>(
   random: () => number = Math.random,
 ): MissPlan {
   return planMappedMisses(misses, pool, c17MissTarget, random);
+}
+
+/* ------------------------------------------------------------------ */
+/* J16 Statistics (ST1–ST6; four locked bags, no Choose)              */
+/* ------------------------------------------------------------------ */
+
+/** Lowercased J16 stem with `\(` / `\)` delimiters dropped, whitespace collapsed. */
+function j16Prose(stem: string): string {
+  return stem
+    .replace(/\\\(|\\\)/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/** I. II. III. in the stem. "III." does not count as "II." or "I.". */
+function j16HasRoman(stem: string): boolean {
+  const text = stem.replace(/\s+/g, " ");
+  const mark = (numeral: string) =>
+    new RegExp(`(?:^|[^A-Za-z])${numeral}\\s*[.)]`).test(text);
+  return mark("I") && mark("II") && mark("III");
+}
+
+/** The mean and the mode are given and the median is asked. */
+function j16MeanModeToMedian(prose: string): boolean {
+  return /mean/.test(prose) && /mode/.test(prose) && /median/.test(prose);
+}
+
+/** A combined mean of two counted groups, or the mean of a remaining group. */
+function j16CombinedMean(prose: string): boolean {
+  if (!/mean/.test(prose)) return false;
+  if (/remaining/.test(prose)) return true;
+  if (/of these/.test(prose)) return true;
+  return /\d+\s+[a-z][a-z-]*(?:\s+[a-z][a-z-]*)*\s+and\s+\d+\s+[a-z][a-z-]*/.test(prose);
+}
+
+/** A stem-and-leaf median, or the median of an ordered list (a distribution). */
+function j16StemLeafOrOrderedMedian(prose: string): boolean {
+  if (/stem-and-leaf/.test(prose)) return true;
+  return /median/.test(prose) && /distribution/.test(prose);
+}
+
+/**
+ * The primary ST tag a J16 stem shows. The cue order keeps the four Practice
+ * bags from colliding: pie first, then I/II/III statements about the mean /
+ * median / mode, then a mean+mode → median read, then a combined or
+ * remaining-group mean, then an ordered-list or stem-and-leaf median (ST1
+ * over ST6), then a small-list mean / mode / range. A stem that matches none
+ * of those returns [].
+ */
+function skillsJ16(stem: string): string[] {
+  const prose = j16Prose(stem);
+  if (/pie chart/i.test(prose)) return ["ST5"];
+  if (j16HasRoman(stem) && /mean|median|mode/.test(prose)) return ["ST4"];
+  if (j16MeanModeToMedian(prose)) return ["ST3"];
+  if (j16CombinedMean(prose)) return ["ST2"];
+  if (j16StemLeafOrOrderedMedian(prose)) return ["ST1"];
+  if (/mean|mode|range/.test(prose)) return ["ST6"];
+  return [];
+}
+
+/**
+ * ST tags for one J16 bank stem, folded into one of the four locked Practice
+ * bags at pick time (like C17, not C11's single primary tpl). ST1 or ST6
+ * folds into the list bag; ST2 is its own combined / remaining bag; ST3 or
+ * ST4 folds into the reasoning bag; ST5 is its own pie bag. There is no
+ * Practice Choose bucket. A stem that matches none of those returns null.
+ * Teaching App will ask DSE Math Check + Weekly Question Generator for
+ * unmatched stems. Do not invent a new ST tag for them.
+ */
+export function j16MissTarget(stem: string): MissTarget | null {
+  const skills = skillsForStem("J16", stem);
+  if (skills.includes("ST1") || skills.includes("ST6")) {
+    return { tpls: ["ST1", "ST6"], via: "skill" };
+  }
+  if (skills.includes("ST2")) return { tpls: ["ST2"], via: "skill" };
+  if (skills.includes("ST3") || skills.includes("ST4")) {
+    return { tpls: ["ST3", "ST4"], via: "skill" };
+  }
+  if (skills.includes("ST5")) return { tpls: ["ST5"], via: "skill" };
+  return null;
+}
+
+/** J16 remedial pairs. See {@link planMappedMisses}. */
+export function planJ16Misses<T extends PoolItem>(
+  misses: readonly PlannedMiss[],
+  pool: readonly T[],
+  random: () => number = Math.random,
+): MissPlan {
+  return planMappedMisses(misses, pool, j16MissTarget, random);
 }
 
 const J4_SKILLS = ["P1", "P2", "P3", "P4", "P5", "P6"] as const;

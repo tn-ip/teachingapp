@@ -188,6 +188,17 @@ assert.equal(conceptLabel("I4", "C17"), "I4 · Least / greatest integer");
 assert.equal(conceptLabel("I5", "C17"), "I5 · Double inequality");
 assert.equal(conceptLabel("I6", "C17"), "I6 · Range of k");
 
+// J16 Statistics labels are stage-aware, and the no-stage fallback still
+// shows Statistics wording (there is no other ST collision today).
+assert.equal(conceptLabel("ST1", "J16"), "ST1 · List median");
+assert.equal(conceptLabel("ST2", "J16"), "ST2 · Combined / remaining mean");
+assert.equal(conceptLabel("ST3", "J16"), "ST3 · Mean and mode to median");
+assert.equal(conceptLabel("ST4", "J16"), "ST4 · Mean / median / mode statements");
+assert.equal(conceptLabel("ST5", "J16"), "ST5 · Pie chart");
+assert.equal(conceptLabel("ST6", "J16"), "ST6 · Small-list mean / mode / range");
+assert.equal(conceptLabel("ST1"), "ST1 · List median");
+assert.equal(conceptLabel("ST5"), "ST5 · Pie chart");
+
 // conceptForQuestion is stage-aware for C17 bank stems.
 const c17Sample9 = questionById("C17-sample-q9");
 const c17Sample8 = questionById("C17-sample-q8");
@@ -201,6 +212,23 @@ assert.equal(conceptForQuestion(c17q2021), "I6");
 // A C17 "and" stem is classified under C17, never passed through skillsJ7.
 assert.deepEqual(skillsForStem("J7", c17Sample9.stem), []);
 assert.deepEqual(skillsForStem("C17", c17Sample9.stem), ["I1"]);
+
+// conceptForQuestion is stage-aware for J16 bank stems (ST tags).
+const j16Sample28 = questionById("J16-sample-q28");
+const j16q2013 = questionById("J16-2013-q27");
+const j16q2012 = questionById("J16-2012-q30");
+const j16q2014a = questionById("J16-2014-q28");
+const j16q2014b = questionById("J16-2014-q29");
+const j16q2016 = questionById("J16-2016-q30");
+const j16q2023 = questionById("J16-2023-q30");
+assert.ok(j16Sample28 && j16q2013 && j16q2012 && j16q2014a && j16q2014b && j16q2016 && j16q2023);
+assert.equal(conceptForQuestion(j16Sample28), "ST1");
+assert.equal(conceptForQuestion(j16q2013), "ST3");
+assert.equal(conceptForQuestion(j16q2012), "ST4");
+assert.equal(conceptForQuestion(j16q2014a), "ST2");
+assert.equal(conceptForQuestion(j16q2014b), "ST5");
+assert.equal(conceptForQuestion(j16q2016), "ST3");
+assert.equal(conceptForQuestion(j16q2023), "ST2");
 
 // Generated items carry their archetype as the concept.
 const generated = generatedQuestions("J8")[0];

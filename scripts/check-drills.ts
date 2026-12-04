@@ -20,6 +20,7 @@ import {
   j8MissTarget,
   j9MissTarget,
   j11MissTarget,
+  j16MissTarget,
   pickFromPool,
   pickMapped,
   planC11Misses,
@@ -32,6 +33,7 @@ import {
   planJ8Misses,
   planJ9Misses,
   planJ11Misses,
+  planJ16Misses,
   skillsForStem,
 } from "../src/drillPick.ts";
 import { generatedById, generatedQuestions, hasGeneratedPool } from "../src/drillPools.ts";
@@ -200,6 +202,18 @@ const EXPECTED: Record<string, string[]> = {
   "J11-2016-q5": ["SE1"],
   "J11-2019-q3": ["SE1"],
   "J11-2024-q5": ["SE1"],
+  "J16-sample-q28": ["ST1"],
+  "J16-2012-q30": ["ST4"],
+  "J16-2013-q27": ["ST3"],
+  "J16-2013-q30": ["ST5"],
+  "J16-2014-q28": ["ST2"],
+  "J16-2014-q29": ["ST5"],
+  "J16-2015-q30": ["ST4"],
+  "J16-2016-q30": ["ST3"],
+  "J16-2018-q29": ["ST2"],
+  "J16-2021-q30": ["ST2"],
+  "J16-2022-q29": ["ST2"],
+  "J16-2023-q30": ["ST2"],
 };
 
 const empty = (): Progress => ({ cleared: [], used: {}, last: {}, run: null });
@@ -227,7 +241,7 @@ const DRILL_STAGES = [
   "C17",
 ];
 const UNBANDED = new Set(["J7", "J8", "J9"]);
-const SKILL_STAGES = new Set(["J1", "J2", "J4", "J7", "J8", "J9", "J10", "J11", "C11", "C17"]);
+const SKILL_STAGES = new Set(["J1", "J2", "J4", "J7", "J8", "J9", "J10", "J11", "J16", "C11", "C17"]);
 const UNIQUE_STEMS: Record<string, number> = { C2: 286, C3: 299, J18: 287 };
 const ARCHETYPE: Record<string, RegExp> = {
   J1: /^CS[1-8]$/,
@@ -526,7 +540,7 @@ function wrongRun(stageId: string, questions: { id: string; answer: string }[]):
 
 assert.deepEqual(
   [...PRACTICE_DRILL_ENABLED.enabledStages],
-  ["J11", "J9", "J1", "J7", "J2", "J18", "C11", "J4", "J8", "C17"],
+  ["J11", "J9", "J1", "J7", "J2", "J18", "C11", "J4", "J8", "C17", "J16"],
 );
 for (const stage of stages) {
   assert.equal(
@@ -540,7 +554,8 @@ for (const stage of stages) {
       stage.id === "C11" ||
       stage.id === "J4" ||
       stage.id === "J8" ||
-      stage.id === "C17",
+      stage.id === "C17" ||
+      stage.id === "J16",
     stage.id,
   );
 }
@@ -557,6 +572,7 @@ assert.equal(startRun(empty(), "J8", "drill"), null);
 assert.equal(startRun(empty(), "J18", "drill"), null);
 assert.equal(startRun(empty(), "C11", "drill"), null);
 assert.equal(startRun(empty(), "C17", "drill"), null);
+assert.equal(startRun(empty(), "J16", "drill"), null);
 
 function rng(seed: number): () => number {
   let state = seed >>> 0;
@@ -2532,6 +2548,207 @@ assert.deepEqual(remedialOffer(wrongRun("C17", c17Bank).run ?? null), {
 const c17AndStem = bankQuestionById("C17-sample-q9")?.stem ?? "";
 assert.deepEqual(skillsForStem("C17", c17AndStem), ["I1"]);
 assert.deepEqual(skillsForStem("J7", c17AndStem), []);
+
+// ── J16 Statistics (ST1–ST6, four bags) ────────────────────────────────
+const J16_BAG_1 = new Set(["J16-sample-q28"]);
+const J16_BAG_2 = new Set([
+  "J16-2014-q28",
+  "J16-2018-q29",
+  "J16-2021-q30",
+  "J16-2022-q29",
+  "J16-2023-q30",
+]);
+const J16_BAG_3 = new Set([
+  "J16-2012-q30",
+  "J16-2013-q27",
+  "J16-2015-q30",
+  "J16-2016-q30",
+]);
+const J16_BAG_4 = new Set(["J16-2013-q30", "J16-2014-q29"]);
+const j16Bank = questionsFor("J16");
+assert.equal(j16Bank.length, 12);
+assert.deepEqual(
+  j16Bank.map((question) => question.id),
+  [
+    "J16-sample-q28",
+    "J16-2012-q30",
+    "J16-2013-q27",
+    "J16-2013-q30",
+    "J16-2014-q28",
+    "J16-2014-q29",
+    "J16-2015-q30",
+    "J16-2016-q30",
+    "J16-2018-q29",
+    "J16-2021-q30",
+    "J16-2022-q29",
+    "J16-2023-q30",
+  ],
+);
+for (const bankQuestion of j16Bank) {
+  assert.deepEqual(
+    skillsForStem("J16", bankQuestion.stem),
+    EXPECTED[bankQuestion.id],
+    bankQuestion.id,
+  );
+  const target = j16MissTarget(bankQuestion.stem);
+  assert.ok(target, bankQuestion.id);
+  assert.equal(target.via, "skill", bankQuestion.id);
+  if (J16_BAG_1.has(bankQuestion.id)) {
+    assert.deepEqual(target.tpls, ["ST1", "ST6"], bankQuestion.id);
+  } else if (J16_BAG_2.has(bankQuestion.id)) {
+    assert.deepEqual(target.tpls, ["ST2"], bankQuestion.id);
+  } else if (J16_BAG_3.has(bankQuestion.id)) {
+    assert.deepEqual(target.tpls, ["ST3", "ST4"], bankQuestion.id);
+  } else if (J16_BAG_4.has(bankQuestion.id)) {
+    assert.deepEqual(target.tpls, ["ST5"], bankQuestion.id);
+  }
+}
+
+const j16Pool = generatedQuestions("J16").map((question) => ({
+  id: question.id,
+  tpl: question.archetype ?? "",
+  stem: question.stem,
+  difficulty: question.difficulty,
+}));
+const j16AllPlan = planJ16Misses(
+  j16Bank.map((question, index) => ({
+    bankId: question.id,
+    paperNumber: index + 1,
+    stem: question.stem,
+  })),
+  j16Pool,
+  () => 0,
+);
+assert.deepEqual(j16AllPlan.unmatched, []);
+assert.equal(j16AllPlan.repairs.length, 12);
+assert.deepEqual(j16AllPlan.focus, ["ST1", "ST6", "ST3", "ST4", "ST5", "ST2"]);
+for (const repair of j16AllPlan.repairs) {
+  assert.equal(repair.ids.length, 2, repair.bankId);
+  const archetypes = repair.ids.map((id) => generatedById(id)?.archetype ?? "");
+  if (J16_BAG_1.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => ["ST1", "ST6"].includes(tpl)), repair.bankId);
+  } else if (J16_BAG_2.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => tpl === "ST2"), repair.bankId);
+  } else if (J16_BAG_3.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => ["ST3", "ST4"].includes(tpl)), repair.bankId);
+  } else if (J16_BAG_4.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => tpl === "ST5"), repair.bankId);
+  }
+  assert.equal(new Set(repair.ids.map((id) => generatedById(id)?.stem)).size, 2, repair.bankId);
+}
+
+// Bag 1 fold: an ST1 miss draws from the mixed ST1|ST6 bag, not only ST1.
+const j16Fold1 = planJ16Misses(
+  [{ bankId: "fold-1", paperNumber: 1, stem: bankQuestionById("J16-sample-q28")?.stem ?? "" }],
+  [
+    { id: "s6a", tpl: "ST6", stem: "s6a", difficulty: "easy" },
+    { id: "s6b", tpl: "ST6", stem: "s6b", difficulty: "easy" },
+  ],
+  () => 0,
+);
+assert.equal(j16Fold1.repairs.length, 1);
+assert.deepEqual(j16Fold1.focus, ["ST1", "ST6"]);
+assert.deepEqual(new Set(j16Fold1.repairs[0].ids), new Set(["s6a", "s6b"]));
+
+// Bag 3 fold: an ST3 miss draws from the mixed ST3|ST4 bag.
+const j16Fold3 = planJ16Misses(
+  [{ bankId: "fold-3", paperNumber: 1, stem: bankQuestionById("J16-2013-q27")?.stem ?? "" }],
+  [
+    { id: "s4a", tpl: "ST4", stem: "s4a", difficulty: "medium" },
+    { id: "s4b", tpl: "ST4", stem: "s4b", difficulty: "medium" },
+  ],
+  () => 0,
+);
+assert.equal(j16Fold3.repairs.length, 1);
+assert.deepEqual(j16Fold3.focus, ["ST3", "ST4"]);
+assert.deepEqual(new Set(j16Fold3.repairs[0].ids), new Set(["s4a", "s4b"]));
+
+// An unmatched stem is not topped up from the other bags.
+assert.deepEqual(
+  planJ16Misses(
+    [{ bankId: "unmatched", paperNumber: 1, stem: "Which figure is correct?" }],
+    [
+      { id: "a", tpl: "ST1", stem: "a", difficulty: "easy" },
+      { id: "b", tpl: "ST2", stem: "b", difficulty: "easy" },
+      { id: "c", tpl: "ST3", stem: "c", difficulty: "medium" },
+      { id: "d", tpl: "ST5", stem: "d", difficulty: "medium" },
+    ],
+    () => 0,
+  ),
+  {
+    repairs: [],
+    unmatched: [{ bankId: "unmatched", paperNumber: 1 }],
+    focus: [],
+  },
+);
+
+// Soft-dual / cue unit tests on short synthetic stems.
+assert.deepEqual(
+  skillsForStem("J16", "The stem-and-leaf diagram below shows the distribution of heights. Find the median."),
+  ["ST1"],
+);
+assert.deepEqual(
+  skillsForStem("J16", "Consider the following data: 1, 2, 3, 4, 5. Find the median of the distribution."),
+  ["ST1"],
+);
+assert.deepEqual(
+  skillsForStem("J16", "The mean of 30 of these 70 integers is 24, find the mean of the remaining 40 integers."),
+  ["ST2"],
+);
+assert.deepEqual(
+  skillsForStem("J16", "The mean height of 25 teachers and 140 students is 150 cm. Find the mean height of the teachers."),
+  ["ST2"],
+);
+assert.deepEqual(
+  skillsForStem("J16", "If the mean and the mode of nine numbers are 8 and 14 respectively, then the median is"),
+  ["ST3"],
+);
+assert.deepEqual(
+  skillsForStem(
+    "J16",
+    "Let p, q and r be the mean, the median and the mode. Which of the following must be true? I. p > q II. p > r III. q > r",
+  ),
+  ["ST4"],
+);
+assert.deepEqual(
+  skillsForStem("J16", "The pie chart shows the expenditure of a person. Find the expenditure on food."),
+  ["ST5"],
+);
+assert.deepEqual(skillsForStem("J16", "The mean of the numbers 1, 2, 3, 4, 5 is"), ["ST6"]);
+assert.deepEqual(skillsForStem("J16", "The mode of the numbers 1, 1, 2, 3 is"), ["ST6"]);
+assert.deepEqual(skillsForStem("J16", "The range of the numbers 2, 4, 6 is"), ["ST6"]);
+assert.deepEqual(skillsForStem("J16", "Which figure is correct?"), []);
+assert.equal(j16MissTarget("Which figure is correct?"), null);
+
+const allWrongJ16 = startRun(wrongRun("J16", j16Bank), "J16", "drill");
+assert.ok(allWrongJ16?.run);
+assert.equal(allWrongJ16.run.ids.length, 24);
+assert.equal(allWrongJ16.run.repairs?.length, 12);
+assert.deepEqual(allWrongJ16.run.unmatchedMisses, []);
+assert.deepEqual(allWrongJ16.run.focus, ["ST1", "ST6", "ST3", "ST4", "ST5", "ST2"]);
+assert.equal(new Set(allWrongJ16.run.ids).size, 24);
+assert.equal(new Set(allWrongJ16.run.ids.map((id) => generatedById(id)?.stem)).size, 24);
+for (const repair of allWrongJ16.run.repairs ?? []) {
+  const archetypes = repair.ids.map((id) => generatedById(id)?.archetype ?? "");
+  if (J16_BAG_1.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => ["ST1", "ST6"].includes(tpl)));
+  } else if (J16_BAG_2.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => tpl === "ST2"));
+  } else if (J16_BAG_3.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => ["ST3", "ST4"].includes(tpl)));
+  } else if (J16_BAG_4.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => tpl === "ST5"));
+  }
+}
+assert.deepEqual(allWrongJ16.used, { J16: ["kept-bank-id"] });
+assert.deepEqual(allWrongJ16.cleared, ["J3"]);
+assert.equal(stageClearedBy(allWrongJ16.run, 24, 24), false);
+assert.equal(grantPerfectRun(allWrongJ16, allWrongJ16.run, 24, 24), allWrongJ16);
+assert.equal(startRun(allWrongJ16, "J16", "drill"), null);
+assert.deepEqual(remedialOffer(wrongRun("J16", j16Bank).run ?? null), {
+  mapped: 12,
+  unmappedBankIds: [],
+});
 
 // ── J18 figure patterns (DP / DV, SQ unmatched) ───────────────────────
 const J18_TARGET: Record<string, string> = {
