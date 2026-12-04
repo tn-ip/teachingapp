@@ -6,6 +6,7 @@ import {
   canEnterStage,
   type BandState,
 } from "../src/bandUnlock.ts";
+import { BAND_UNLOCK_ENABLED } from "../src/features.ts";
 import {
   emptyProgress,
   grantPerfectRun,
@@ -44,80 +45,106 @@ assert.equal(HARD.length, 4);
 assert.deepEqual(bandIds("unknown"), []);
 assert.equal(mapStages.length, EASY.length + MEDIUM.length + HARD.length);
 
+/* --- the feature flag defaults to off ------------------------------ */
+
+assert.equal(BAND_UNLOCK_ENABLED, false);
+
 /* --- clear rule unchanged ------------------------------------------ */
 
 assert.equal(PERFECTS_TO_CLEAR, 2);
 assert.equal(perfectCount({}, "J1"), 0);
 assert.equal(perfectCount({ J1: ["one"] }, "J1"), 1);
 
-/* --- band presentation transitions --------------------------------- */
+/* --- default (flag off): every band is open, every stage enterable - */
 
 const none: Record<string, string[]> = {};
-assert.equal(bandState(mapStages, none, false, "easy"), "open");
-assert.equal(bandState(mapStages, none, false, "medium"), "dimmed");
-assert.equal(bandState(mapStages, none, false, "hard"), "misted");
-assert.equal(bandState(mapStages, none, false, "unknown"), "misted");
-
-const easyCleared = starAll(EASY);
-assert.equal(bandState(mapStages, easyCleared, false, "medium"), "open");
-assert.equal(bandState(mapStages, easyCleared, false, "hard"), "dimmed");
-
-const throughMedium = merge(easyCleared, starAll(MEDIUM));
-assert.equal(bandState(mapStages, throughMedium, false, "hard"), "open");
-
-// Medium stars alone do not open Medium or Hard until Easy is also done.
-const mediumOnly = starAll(MEDIUM);
-assert.equal(bandState(mapStages, mediumOnly, false, "medium"), "dimmed");
-assert.equal(bandState(mapStages, mediumOnly, false, "hard"), "misted");
-
-// Teachers see every band open.
 for (const band of ["easy", "medium", "hard", "unknown"] as const) {
+  assert.equal(bandState(mapStages, none, false, band), "open");
   assert.equal(bandState(mapStages, none, true, band), "open");
 }
 
-/* --- canEnterStage for students ------------------------------------ */
+// Every live map stage is enterable for a student with zero stars.
+for (const stage of mapStages) {
+  assert.equal(canEnterStage(mapStages, none, false, stage.id), true);
+}
+
+/* --- flag on: #57 band presentation transitions -------------------- */
+
+const ON = { enabled: true };
+
+assert.equal(bandState(mapStages, none, false, "easy", ON), "open");
+assert.equal(bandState(mapStages, none, false, "medium", ON), "dimmed");
+assert.equal(bandState(mapStages, none, false, "hard", ON), "misted");
+assert.equal(bandState(mapStages, none, false, "unknown", ON), "misted");
+
+const easyCleared = starAll(EASY);
+assert.equal(bandState(mapStages, easyCleared, false, "medium", ON), "open");
+assert.equal(bandState(mapStages, easyCleared, false, "hard", ON), "dimmed");
+
+const throughMedium = merge(easyCleared, starAll(MEDIUM));
+assert.equal(bandState(mapStages, throughMedium, false, "hard", ON), "open");
+
+// Medium stars alone do not open Medium or Hard until Easy is also done.
+const mediumOnly = starAll(MEDIUM);
+assert.equal(bandState(mapStages, mediumOnly, false, "medium", ON), "dimmed");
+assert.equal(bandState(mapStages, mediumOnly, false, "hard", ON), "misted");
+
+// Teachers see every band open.
+for (const band of ["easy", "medium", "hard", "unknown"] as const) {
+  assert.equal(bandState(mapStages, none, true, band, ON), "open");
+}
+
+/* --- canEnterStage with the flag on (students) --------------------- */
 
 // Easy is always enterable for a student.
-for (const id of EASY) assert.equal(canEnterStage(mapStages, none, false, id), true);
+for (const id of EASY) assert.equal(canEnterStage(mapStages, none, false, id, ON), true);
 
 // No Easy stars: Medium and Hard are blocked.
-assert.equal(canEnterStage(mapStages, none, false, "J16"), false);
-assert.equal(canEnterStage(mapStages, none, false, "J4"), false);
-assert.equal(canEnterStage(mapStages, none, false, "C21"), false);
+assert.equal(canEnterStage(mapStages, none, false, "J16", ON), false);
+assert.equal(canEnterStage(mapStages, none, false, "J4", ON), false);
+assert.equal(canEnterStage(mapStages, none, false, "C21", ON), false);
 
 // One perfect run is not a star, so it does not reopen a locked stage.
-assert.equal(canEnterStage(mapStages, { J16: ["J16-r1"] }, false, "J16"), false);
+assert.equal(canEnterStage(mapStages, { J16: ["J16-r1"] }, false, "J16", ON), false);
 
 // A pre-existing mid-band star stays replayable, but the rest of the band stays locked.
 const j16Star = star("J16");
-assert.equal(canEnterStage(mapStages, j16Star, false, "J16"), true);
-assert.equal(canEnterStage(mapStages, j16Star, false, "J4"), false);
-assert.equal(canEnterStage(mapStages, j16Star, false, "C21"), false);
+assert.equal(canEnterStage(mapStages, j16Star, false, "J16", ON), true);
+assert.equal(canEnterStage(mapStages, j16Star, false, "J4", ON), false);
+assert.equal(canEnterStage(mapStages, j16Star, false, "C21", ON), false);
 
 // Every Easy starred unlocks Medium; Hard stays locked until Medium is done.
-for (const id of MEDIUM) assert.equal(canEnterStage(mapStages, easyCleared, false, id), true);
-assert.equal(canEnterStage(mapStages, easyCleared, false, "C21"), false);
+for (const id of MEDIUM) assert.equal(canEnterStage(mapStages, easyCleared, false, id, ON), true);
+assert.equal(canEnterStage(mapStages, easyCleared, false, "C21", ON), false);
 
 // Easy + Medium starred unlocks Hard.
-for (const id of HARD) assert.equal(canEnterStage(mapStages, throughMedium, false, id), true);
+for (const id of HARD) assert.equal(canEnterStage(mapStages, throughMedium, false, id, ON), true);
 
 /* --- canEnterStage for teachers ------------------------------------ */
 
-// Teachers may open any map stage with no stars.
+// Teachers may open any map stage with no stars, flag on or off.
 for (const stage of mapStages) {
   assert.equal(canEnterStage(mapStages, none, true, stage.id), true);
+  assert.equal(canEnterStage(mapStages, none, true, stage.id, ON), true);
 }
 
 /* --- C23 stays hidden and unopenable ------------------------------- */
 
 assert.equal(isStudentStage("C23"), false);
 assert.equal(mapStages.some((stage) => stage.id === "C23"), false);
-assert.equal(canEnterStage(mapStages, none, false, "C23"), false);
-assert.equal(canEnterStage(mapStages, none, true, "C23"), false);
+
+// Independent of the flag: hidden and unopenable for both student and teacher.
+const flagOptions: Array<{ enabled?: boolean } | undefined> = [undefined, ON];
+for (const options of flagOptions) {
+  assert.equal(canEnterStage(mapStages, none, false, "C23", options), false);
+  assert.equal(canEnterStage(mapStages, none, true, "C23", options), false);
+}
 
 // A stage that is not on the live map is never enterable.
-assert.equal(canEnterStage(mapStages, none, false, "does-not-exist"), false);
-assert.equal(canEnterStage(mapStages, none, true, "does-not-exist"), false);
+for (const options of flagOptions) {
+  assert.equal(canEnterStage(mapStages, none, false, "does-not-exist", options), false);
+  assert.equal(canEnterStage(mapStages, none, true, "does-not-exist", options), false);
+}
 
 /* --- practice / generated runs never clear or unlock --------------- */
 
@@ -145,7 +172,8 @@ assert.deepEqual(mapPracticePerfect.perfectRuns, {});
 assert.deepEqual(mapPracticePerfect.cleared, []);
 
 // Even a full sweep of perfect generated drills across every Medium stage
-// grants no stars, so Medium stays locked.
+// grants no stars. With the flag off J16 is already enterable regardless;
+// the point is that practice runs never appear in `perfectRuns` / star.
 let practiceSweep = emptyProgress();
 for (const id of MEDIUM) {
   practiceSweep = grantPerfectRun(practiceSweep, generatedRun(id), 5, 5);
@@ -153,7 +181,8 @@ for (const id of MEDIUM) {
 assert.deepEqual(practiceSweep.perfectRuns, {});
 assert.deepEqual(practiceSweep.cleared, []);
 assert.equal(bandCleared(mapStages, practiceSweep.perfectRuns, "medium"), false);
-assert.equal(canEnterStage(mapStages, practiceSweep.perfectRuns, false, "J16"), false);
+assert.equal(canEnterStage(mapStages, practiceSweep.perfectRuns, false, "J16"), true);
+assert.equal(canEnterStage(mapStages, practiceSweep.perfectRuns, false, "J16", ON), false);
 
 /* --- bandCleared reads the stages argument (empty band is cleared) -- */
 
@@ -171,26 +200,36 @@ const fixture: StageCard[] = [
   { id: "U1", title: "Untagged", questionCount: 3, averageFacility: null, band: "unknown", taggedCount: 0 },
 ];
 
-assert.equal(canEnterStage(fixture, none, false, "A1"), true);
-assert.equal(canEnterStage(fixture, none, false, "B1"), false);
-assert.equal(canEnterStage(fixture, none, false, "C1"), false);
+// Flag off (default): every fixture stage, including the untagged one, is enterable.
+for (const stage of fixture) {
+  assert.equal(canEnterStage(fixture, none, false, stage.id), true);
+}
+for (const band of ["easy", "medium", "hard", "unknown"] as const) {
+  assert.equal(bandState(fixture, none, false, band), "open");
+}
+
+// Flag on: the #57 fixture behaviour is unchanged.
+assert.equal(canEnterStage(fixture, none, false, "A1", ON), true);
+assert.equal(canEnterStage(fixture, none, false, "B1", ON), false);
+assert.equal(canEnterStage(fixture, none, false, "C1", ON), false);
 
 const fixtureEasy = starAll(["A1"]);
-assert.equal(bandState(fixture, fixtureEasy, false, "medium"), "open");
-assert.equal(bandState(fixture, fixtureEasy, false, "hard"), "dimmed");
-assert.equal(canEnterStage(fixture, fixtureEasy, false, "B1"), true);
-assert.equal(canEnterStage(fixture, fixtureEasy, false, "C1"), false);
+assert.equal(bandState(fixture, fixtureEasy, false, "medium", ON), "open");
+assert.equal(bandState(fixture, fixtureEasy, false, "hard", ON), "dimmed");
+assert.equal(canEnterStage(fixture, fixtureEasy, false, "B1", ON), true);
+assert.equal(canEnterStage(fixture, fixtureEasy, false, "C1", ON), false);
 
 const fixtureThroughMedium = merge(fixtureEasy, starAll(["B1", "B2"]));
-assert.equal(bandState(fixture, fixtureThroughMedium, false, "hard"), "open");
-assert.equal(canEnterStage(fixture, fixtureThroughMedium, false, "C1"), true);
+assert.equal(bandState(fixture, fixtureThroughMedium, false, "hard", ON), "open");
+assert.equal(canEnterStage(fixture, fixtureThroughMedium, false, "C1", ON), true);
 
 // Untagged never unlocks, even after Easy/Medium/Hard are starred.
 const fixtureAll = merge(fixtureThroughMedium, starAll(["C1"]));
-assert.equal(bandState(fixture, fixtureAll, false, "unknown"), "misted");
-assert.equal(canEnterStage(fixture, fixtureAll, false, "U1"), false);
+assert.equal(bandState(fixture, fixtureAll, false, "unknown", ON), "misted");
+assert.equal(canEnterStage(fixture, fixtureAll, false, "U1", ON), false);
 // A teacher can still open an untagged stage.
 assert.equal(canEnterStage(fixture, none, true, "U1"), true);
+assert.equal(canEnterStage(fixture, none, true, "U1", ON), true);
 
 /* --- BandState exhaustiveness (type-level sanity) ------------------- */
 

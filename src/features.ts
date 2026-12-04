@@ -16,6 +16,16 @@ export const PRACTICE_DRILL_ENABLED = {
   enabledStages: ["J11", "J9", "J1", "J7", "J2", "J18", "C11", "J4", "J8", "C17", "J16"],
 } as const;
 
+/**
+ * Band-level stage unlock and the dim/mist presentation on the 2D hex map
+ * (PR #57). The logic lives in `src/bandUnlock.ts` and is OFF by default until
+ * it is fully developed. Flip this to `true` to restore the #57 behaviour:
+ * Easy is open from the start, Medium opens after every Easy stage is starred,
+ * Hard opens after every Medium stage is starred, and the next locked band is
+ * dimmed while the band after is misted.
+ */
+export const BAND_UNLOCK_ENABLED = false;
+
 export function practiceDrillEnabled(stageId: string | null | undefined): boolean {
   if (!stageId) return false;
   return (PRACTICE_DRILL_ENABLED.enabledStages as readonly string[]).includes(stageId);
