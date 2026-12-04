@@ -14,7 +14,7 @@ import {
 } from "./bank";
 import { HoneycombMap } from "./HoneycombMap";
 import { canEnterStage } from "./bandUnlock";
-import { isPracticeDrillRun, practiceDrillEnabled } from "./features";
+import { BAND_UNLOCK_ENABLED, isPracticeDrillRun, practiceDrillEnabled } from "./features";
 import { AccountBar } from "./AccountBar";
 import { J18Figure } from "./J18Figure";
 import { MathView } from "./MathView";
@@ -529,8 +529,10 @@ function StageMap({
           <p className="note logbook-note">Sign in to save your error logbook.</p>
         )
       ) : null}
+      {/* The student lede follows BAND_UNLOCK_ENABLED: pick-any-stage by
+          default, unlock wording only while the flag is on. */}
       <p className="lede">
-        {teacher ? (
+        {teacher || !BAND_UNLOCK_ENABLED ? (
           <>Pick any stage. You can open any stage. 👋</>
         ) : (
           <>Finish each band to unlock the next. 👋 Star every Easy stage to open Medium, then every Medium stage to open Hard.</>
