@@ -4,8 +4,8 @@
  * Archetypes are the pool `tpl` values (J10 map scale is M1–M3; ratio and rate are R1–R3).
  * A miss maps onto those tags only when the stem is a clear example of that pattern.
  * Anything else is left untagged. For stages other than J1, J2, J4, J7, J8,
- * J9, J11, J16, J18, C11, and C17, an untagged miss still shuffles the whole pool.
- * J1, J2, J4, J7, J8, J9, J11, J16, J18, C11, and C17 do not: each wrong bank
+ * J9, J11, J16, J18, C11, C17, and C4, an untagged miss still shuffles the whole pool.
+ * J1, J2, J4, J7, J8, J9, J11, J16, J18, C11, C17, and C4 do not: each wrong bank
  * question draws exactly two items of its own tag, or a Choose bucket, or
  * nothing.
  *
@@ -16,7 +16,7 @@
  * drill takes Easy archetypes before Medium and Hard. A filler is the easiest
  * different archetype still available. J7–J9 items have no band, so this
  * tie-break does not change those draws. The J1, J2, J4, J7, J8, J9, J11,
- * J16, J18, C11, and C17 remedial pairs do not use that five-item draw.
+ * J16, J18, C11, C17, and C4 remedial pairs do not use that five-item draw.
  *
  * J7 Indices
  * - I6 reciprocal of a power, times another power: (1/9^555)·3^444
@@ -227,8 +227,26 @@
  * for unmatched stems. ST1 and ST6 are one bag, so an ordered-list or
  * stem-and-leaf median that is not an ST3/ST4 reading prefers ST1 over ST6.
  *
+ * C4 More about polynomials
+ * - F1 remainder when divided by (x − a), nothing else given
+ * - F2 find k so a linear factor divides f
+ * - F3 given divisible by one linear, remainder by another
+ * - F4 given a factor, evaluate at a related point (over F1)
+ * - H1 H.C.F. of monomials (over H2)
+ * - H2 L.C.M. (over H1)
+ * - H3 third expression from HCF and LCM
+ * - H4 simplify a rational / cancel a common factor
+ * The three Practice bags are mutually exclusive and fold at pick time
+ * (like C17, not C11's single primary): F1|F2|F3|F4, H1|H2|H3, and H4
+ * alone. There is no Practice Choose bucket for C4. A stem that matches
+ * none of those is left unmatched; those two slots are skipped and pinged.
+ * They are not filled from the rest of the pool, and no new F or H tag is
+ * invented. Teaching App will ask DSE Math Check + Weekly Question Generator
+ * for unmatched stems. C4 F1–F4 collide with J9 Factorization F1–F4, so
+ * stage-aware labeling keeps them apart.
+ *
  * J19 S3 Probability, C2 Quadratic equations (II),
- * C3 Functions and Graphs, and C4 Polynomials
+ * and C3 Functions and Graphs
  * - no tag. A miss warms up the whole pool Easy, then Medium, then Hard,
  *   the same way an unmapped stage drill does.
  *
@@ -258,6 +276,7 @@ export function skillsForStem(stageId: string, stem: string): string[] {
   if (stageId === "J16") return skillsJ16(stem);
   if (stageId === "C11") return skillsC11(stem);
   if (stageId === "C17") return skillsC17(stem);
+  if (stageId === "C4") return skillsC4(stem);
   return [];
 }
 
@@ -1522,6 +1541,85 @@ export function planJ16Misses<T extends PoolItem>(
   random: () => number = Math.random,
 ): MissPlan {
   return planMappedMisses(misses, pool, j16MissTarget, random);
+}
+
+/* ------------------------------------------------------------------ */
+/* C4 More about polynomials (F1–F4, H1–H4; three locked bags)        */
+/* ------------------------------------------------------------------ */
+
+/** Lowercased C4 stem with `\(` / `\)` delimiters dropped, whitespace collapsed. */
+function c4Prose(stem: string): string {
+  return stem
+    .replace(/\\\(|\\\)/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * F / H tags a C4 stem actually shows. The cue order keeps the three Practice
+ * bags from colliding: H4 (simplify a rational / cancel a common factor)
+ * first, then the H.C.F. / L.C.M. family (H3 when both are named, H1 for
+ * H.C.F. alone, H2 for L.C.M. alone), then the remainder / factor family (F4
+ * a factor → evaluate at a related point, F2 find k, F3 divisible by one
+ * linear + remainder by another, F1 a remainder with nothing else given).
+ * A stem that matches none of those returns []. A rational-function add /
+ * subtract (two fractions with no "Simplify") and a remainder by a quadratic
+ * (x² − 1) are left unmatched: they are not F1–F4 or H1–H4.
+ */
+function skillsC4(stem: string): string[] {
+  const prose = c4Prose(stem);
+  if (/\bsimplify\b/.test(prose)) return ["H4"];
+  if (/h\.c\.f\./.test(prose) && /l\.c\.m\./.test(prose)) return ["H3"];
+  if (/h\.c\.f\./.test(prose)) return ["H1"];
+  if (/l\.c\.m\./.test(prose)) return ["H2"];
+  if (/is a factor of/.test(prose)) return ["F4"];
+  if (/divisible by/.test(prose) && /\b(?:find|then)\s*k\b/.test(prose)) return ["F2"];
+  if (
+    /divisible by/.test(prose) &&
+    /find the remainder when/.test(prose) &&
+    !/the remainder is/.test(prose)
+  ) {
+    return ["F3"];
+  }
+  if (
+    /divided by/.test(prose) &&
+    /remainder/.test(prose) &&
+    !/divisible by/.test(prose) &&
+    !/\bfind\b/.test(prose)
+  ) {
+    return ["F1"];
+  }
+  return [];
+}
+
+/**
+ * F / H tags for one C4 bank stem, folded into one of the three locked
+ * Practice bags at pick time (like C17, not C11's single primary tpl). F1,
+ * F2, F3, or F4 folds into the remainder / factor bag; H1, H2, or H3 folds
+ * into the H.C.F. / L.C.M. bag; H4 is its own simplify-a-rational bag. There
+ * is no Practice Choose bucket. A stem that matches none of those returns
+ * null. Teaching App will ask DSE Math Check + Weekly Question Generator for
+ * unmatched stems. Do not invent a new F or H tag for them.
+ */
+export function c4MissTarget(stem: string): MissTarget | null {
+  const skills = skillsForStem("C4", stem);
+  if (skills.includes("F1") || skills.includes("F2") || skills.includes("F3") || skills.includes("F4")) {
+    return { tpls: ["F1", "F2", "F3", "F4"], via: "skill" };
+  }
+  if (skills.includes("H1") || skills.includes("H2") || skills.includes("H3")) {
+    return { tpls: ["H1", "H2", "H3"], via: "skill" };
+  }
+  if (skills.includes("H4")) return { tpls: ["H4"], via: "skill" };
+  return null;
+}
+
+/** C4 remedial pairs. See {@link planMappedMisses}. */
+export function planC4Misses<T extends PoolItem>(
+  misses: readonly PlannedMiss[],
+  pool: readonly T[],
+  random: () => number = Math.random,
+): MissPlan {
+  return planMappedMisses(misses, pool, c4MissTarget, random);
 }
 
 const J4_SKILLS = ["P1", "P2", "P3", "P4", "P5", "P6"] as const;

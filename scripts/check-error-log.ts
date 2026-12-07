@@ -199,6 +199,31 @@ assert.equal(conceptLabel("ST6", "J16"), "ST6 · Small-list mean / mode / range"
 assert.equal(conceptLabel("ST1"), "ST1 · List median");
 assert.equal(conceptLabel("ST5"), "ST5 · Pie chart");
 
+// C4 More about polynomials labels are stage-aware. F1–F4 must never show
+// the J9 Factorization wording; H1–H4 stay stage-aware too.
+assert.equal(conceptLabel("F1", "C4"), "F1 · Remainder when divided by (x - a)");
+assert.equal(conceptLabel("F2", "C4"), "F2 · Find k so a linear factor divides f");
+assert.equal(conceptLabel("F3", "C4"), "F3 · Divisible by one linear, remainder by another");
+assert.equal(conceptLabel("F4", "C4"), "F4 · Given a factor, evaluate at a related point");
+assert.equal(conceptLabel("H1", "C4"), "H1 · H.C.F. of monomials");
+assert.equal(conceptLabel("H2", "C4"), "H2 · L.C.M.");
+assert.equal(conceptLabel("H3", "C4"), "H3 · Third expression from HCF and LCM");
+assert.equal(conceptLabel("H4", "C4"), "H4 · Simplify a rational");
+const FACTORIZATION_PHRASES = [
+  "Grouping",
+  "Expand",
+  "Difference of squares",
+  "Quadratic",
+  "Product then add",
+];
+for (const code of ["F1", "F2", "F3", "F4"]) {
+  const label = conceptLabel(code, "C4");
+  assert.ok(!FACTORIZATION_PHRASES.some((phrase) => label.includes(phrase)), `${code} ${label}`);
+}
+// J9 Factorization F1–F4 keep their own wording when the row is J9.
+assert.equal(conceptLabel("F1", "J9"), "F1 · Grouping / difference of squares");
+assert.equal(conceptLabel("F4", "J9"), "F4 · Quadratic with a cross term");
+
 // conceptForQuestion is stage-aware for C17 bank stems.
 const c17Sample9 = questionById("C17-sample-q9");
 const c17Sample8 = questionById("C17-sample-q8");
@@ -229,6 +254,22 @@ assert.equal(conceptForQuestion(j16q2014a), "ST2");
 assert.equal(conceptForQuestion(j16q2014b), "ST5");
 assert.equal(conceptForQuestion(j16q2016), "ST3");
 assert.equal(conceptForQuestion(j16q2023), "ST2");
+
+// conceptForQuestion is stage-aware for C4 bank stems (F / H tags). An
+// unmatched C4 stem (combine-fraction or quadratic remainder) is null.
+const c4Sample5 = questionById("C4-sample-q5");
+const c4q2012 = questionById("C4-2012-q4");
+const c4q2021 = questionById("C4-2021-q8");
+const c4q2014 = questionById("C4-2014-q31");
+const c4q2016 = questionById("C4-2016-q31");
+const c4q2012q31 = questionById("C4-2012-q31");
+assert.ok(c4Sample5 && c4q2012 && c4q2021 && c4q2014 && c4q2016 && c4q2012q31);
+assert.equal(conceptForQuestion(c4Sample5), "F1");
+assert.equal(conceptForQuestion(c4q2012), "F2");
+assert.equal(conceptForQuestion(c4q2021), null);
+assert.equal(conceptForQuestion(c4q2014), "H1");
+assert.equal(conceptForQuestion(c4q2016), "H2");
+assert.equal(conceptForQuestion(c4q2012q31), "H3");
 
 // Generated items carry their archetype as the concept.
 const generated = generatedQuestions("J8")[0];
