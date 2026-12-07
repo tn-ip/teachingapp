@@ -268,10 +268,28 @@ const J16_CONCEPT_LABELS: Record<string, string> = {
 };
 
 /**
+ * C4 More about polynomials. The F1–F4 codes collide with the J9
+ * Factorization F1–F4 labels above, so these are used only when the row's
+ * stage is C4. H1–H4 do not collide today but stay stage-aware so a later
+ * H collision cannot silently reuse another stage's wording.
+ */
+const C4_CONCEPT_LABELS: Record<string, string> = {
+  F1: "Remainder when divided by (x - a)",
+  F2: "Find k so a linear factor divides f",
+  F3: "Divisible by one linear, remainder by another",
+  F4: "Given a factor, evaluate at a related point",
+  H1: "H.C.F. of monomials",
+  H2: "L.C.M.",
+  H3: "Third expression from HCF and LCM",
+  H4: "Simplify a rational",
+};
+
+/**
  * `ID2 · Ratio`, the bare code when unmapped in the map, or `Unmapped`.
- * `stageId` disambiguates the J7 Indices vs C17 Inequalities I1–I6 labels and
- * the J16 Statistics ST1–ST6 labels; omitted (or J7) keeps the J7 Indices
- * wording for backward compatibility.
+ * `stageId` disambiguates the J7 Indices vs C17 Inequalities I1–I6 labels,
+ * the J16 Statistics ST1–ST6 labels, and the C4 More about polynomials
+ * F1–F4 / H1–H4 labels; omitted (or J7) keeps the J7 Indices wording for
+ * backward compatibility.
  */
 export function conceptLabel(code: string | null, stageId?: string | null): string {
   if (!code) return "Unmapped";
@@ -280,7 +298,9 @@ export function conceptLabel(code: string | null, stageId?: string | null): stri
       ? C17_CONCEPT_LABELS[code]
       : stageId === "J16"
         ? J16_CONCEPT_LABELS[code]
-        : CONCEPT_LABELS[code];
+        : stageId === "C4"
+          ? C4_CONCEPT_LABELS[code]
+          : CONCEPT_LABELS[code];
   return label ? `${code} · ${label}` : code;
 }
 

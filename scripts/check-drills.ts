@@ -12,6 +12,7 @@ import {
   DRILLS_PER_MISS,
   c11MissTarget,
   c17MissTarget,
+  c4MissTarget,
   j1MissTarget,
   j18MissTarget,
   j2MissTarget,
@@ -25,6 +26,7 @@ import {
   pickMapped,
   planC11Misses,
   planC17Misses,
+  planC4Misses,
   planJ1Misses,
   planJ18Misses,
   planJ2Misses,
@@ -214,6 +216,32 @@ const EXPECTED: Record<string, string[]> = {
   "J16-2021-q30": ["ST2"],
   "J16-2022-q29": ["ST2"],
   "J16-2023-q30": ["ST2"],
+  "C4-sample-q5": ["F1"],
+  "C4-practice-q5": ["F1"],
+  "C4-2012-q4": ["F2"],
+  "C4-2013-q9": ["F3"],
+  "C4-2016-q6": ["F3"],
+  "C4-2017-q7": ["F3"],
+  "C4-2018-q8": ["F3"],
+  "C4-2019-q9": ["F2"],
+  "C4-2020-q6": ["F4"],
+  "C4-2021-q8": [],
+  "C4-2022-q9": ["F3"],
+  "C4-2023-q9": ["F3"],
+  "C4-2024-q9": ["F3"],
+  "C4-2025-q9": ["F4"],
+  "C4-sample-q31": [],
+  "C4-2012-q31": ["H3"],
+  "C4-2014-q31": ["H1"],
+  "C4-2015-q31": [],
+  "C4-2016-q31": ["H2"],
+  "C4-2018-q4": [],
+  "C4-2020-q3": [],
+  "C4-2021-q4": [],
+  "C4-2021-q31": ["H3"],
+  "C4-2023-q2": [],
+  "C4-2023-q32": ["H2"],
+  "C4-2024-q31": ["H1"],
 };
 
 const empty = (): Progress => ({ cleared: [], used: {}, last: {}, run: null });
@@ -241,7 +269,7 @@ const DRILL_STAGES = [
   "C17",
 ];
 const UNBANDED = new Set(["J7", "J8", "J9"]);
-const SKILL_STAGES = new Set(["J1", "J2", "J4", "J7", "J8", "J9", "J10", "J11", "J16", "C11", "C17"]);
+const SKILL_STAGES = new Set(["J1", "J2", "J4", "J7", "J8", "J9", "J10", "J11", "J16", "C11", "C17", "C4"]);
 const UNIQUE_STEMS: Record<string, number> = { C2: 286, C3: 299, J18: 287 };
 const ARCHETYPE: Record<string, RegExp> = {
   J1: /^CS[1-8]$/,
@@ -311,17 +339,9 @@ assert.equal(hasGeneratedPool("C23"), false);
 assert.equal(startRun(empty(), "C5", "drill"), null);
 assert.equal(startRun(empty(), "C19", "drill"), null);
 
-const c4Drill = startRun(empty(), "C4", "drill");
-assert.ok(c4Drill?.run);
-assert.equal(c4Drill.run.source, "generated");
-assert.equal(c4Drill.run.mode, "drill");
-assert.deepEqual(c4Drill.run.focus, []);
-assert.equal(c4Drill.run.ids.length, 5);
-assert.ok(c4Drill.run.ids.every((id) => id.startsWith("wqg-C4-")));
-assert.ok(c4Drill.run.ids.every((id) => generatedById(id)?.difficulty === "easy"));
-assert.deepEqual(c4Drill.used, {});
-assert.deepEqual(c4Drill.cleared, []);
-assert.equal(stageClearedBy(c4Drill.run, 5, 5), false);
+// C4 is a mapped stage (three bags). A bare drill start has no marked stage
+// run to repair, so it returns null instead of the old whole-pool warmup.
+assert.equal(startRun(empty(), "C4", "drill"), null);
 
 const firstJ7 = generatedQuestions("J7")[0];
 assert.equal(firstJ7.archetype, "I1");
@@ -540,7 +560,7 @@ function wrongRun(stageId: string, questions: { id: string; answer: string }[]):
 
 assert.deepEqual(
   [...PRACTICE_DRILL_ENABLED.enabledStages],
-  ["J11", "J9", "J1", "J7", "J2", "J18", "C11", "J4", "J8", "C17", "J16"],
+  ["J11", "J9", "J1", "J7", "J2", "J18", "C11", "J4", "J8", "C17", "J16", "C4"],
 );
 for (const stage of stages) {
   assert.equal(
@@ -555,7 +575,8 @@ for (const stage of stages) {
       stage.id === "J4" ||
       stage.id === "J8" ||
       stage.id === "C17" ||
-      stage.id === "J16",
+      stage.id === "J16" ||
+      stage.id === "C4",
     stage.id,
   );
 }
@@ -573,6 +594,7 @@ assert.equal(startRun(empty(), "J18", "drill"), null);
 assert.equal(startRun(empty(), "C11", "drill"), null);
 assert.equal(startRun(empty(), "C17", "drill"), null);
 assert.equal(startRun(empty(), "J16", "drill"), null);
+assert.equal(startRun(empty(), "C4", "drill"), null);
 
 function rng(seed: number): () => number {
   let state = seed >>> 0;
@@ -2748,6 +2770,231 @@ assert.equal(startRun(allWrongJ16, "J16", "drill"), null);
 assert.deepEqual(remedialOffer(wrongRun("J16", j16Bank).run ?? null), {
   mapped: 12,
   unmappedBankIds: [],
+});
+
+// ── C4 More about polynomials (F1–F4, H1–H4; three bags) ───────────────
+const C4_BAG_F = new Set([
+  "C4-sample-q5",
+  "C4-practice-q5",
+  "C4-2012-q4",
+  "C4-2013-q9",
+  "C4-2016-q6",
+  "C4-2017-q7",
+  "C4-2018-q8",
+  "C4-2019-q9",
+  "C4-2020-q6",
+  "C4-2022-q9",
+  "C4-2023-q9",
+  "C4-2024-q9",
+  "C4-2025-q9",
+]);
+const C4_BAG_H = new Set([
+  "C4-2012-q31",
+  "C4-2014-q31",
+  "C4-2016-q31",
+  "C4-2021-q31",
+  "C4-2023-q32",
+  "C4-2024-q31",
+]);
+const C4_UNMATCHED = new Set([
+  "C4-2021-q8",
+  "C4-sample-q31",
+  "C4-2015-q31",
+  "C4-2018-q4",
+  "C4-2020-q3",
+  "C4-2021-q4",
+  "C4-2023-q2",
+]);
+const c4Bank = questionsFor("C4");
+assert.equal(c4Bank.length, 26);
+assert.deepEqual(
+  c4Bank.map((question) => question.id),
+  [
+    "C4-sample-q5",
+    "C4-practice-q5",
+    "C4-2012-q4",
+    "C4-2013-q9",
+    "C4-2016-q6",
+    "C4-2017-q7",
+    "C4-2018-q8",
+    "C4-2019-q9",
+    "C4-2020-q6",
+    "C4-2021-q8",
+    "C4-2022-q9",
+    "C4-2023-q9",
+    "C4-2024-q9",
+    "C4-2025-q9",
+    "C4-sample-q31",
+    "C4-2012-q31",
+    "C4-2014-q31",
+    "C4-2015-q31",
+    "C4-2016-q31",
+    "C4-2018-q4",
+    "C4-2020-q3",
+    "C4-2021-q4",
+    "C4-2021-q31",
+    "C4-2023-q2",
+    "C4-2023-q32",
+    "C4-2024-q31",
+  ],
+);
+for (const bankQuestion of c4Bank) {
+  assert.deepEqual(
+    skillsForStem("C4", bankQuestion.stem),
+    EXPECTED[bankQuestion.id],
+    bankQuestion.id,
+  );
+  const target = c4MissTarget(bankQuestion.stem);
+  if (C4_UNMATCHED.has(bankQuestion.id)) {
+    assert.equal(target, null, bankQuestion.id);
+  } else if (C4_BAG_F.has(bankQuestion.id)) {
+    assert.ok(target, bankQuestion.id);
+    assert.equal(target.via, "skill", bankQuestion.id);
+    assert.deepEqual(target.tpls, ["F1", "F2", "F3", "F4"], bankQuestion.id);
+  } else if (C4_BAG_H.has(bankQuestion.id)) {
+    assert.ok(target, bankQuestion.id);
+    assert.equal(target.via, "skill", bankQuestion.id);
+    assert.deepEqual(target.tpls, ["H1", "H2", "H3"], bankQuestion.id);
+  }
+}
+
+const c4Pool = generatedQuestions("C4").map((question) => ({
+  id: question.id,
+  tpl: question.archetype ?? "",
+  stem: question.stem,
+  difficulty: question.difficulty,
+}));
+const c4AllPlan = planC4Misses(
+  c4Bank.map((question, index) => ({
+    bankId: question.id,
+    paperNumber: index + 1,
+    stem: question.stem,
+  })),
+  c4Pool,
+  () => 0,
+);
+assert.equal(c4AllPlan.repairs.length, 19);
+assert.deepEqual(c4AllPlan.focus, ["F1", "F2", "F3", "F4", "H1", "H2", "H3"]);
+assert.deepEqual(c4AllPlan.unmatched, [
+  { bankId: "C4-2021-q8", paperNumber: 10 },
+  { bankId: "C4-sample-q31", paperNumber: 15 },
+  { bankId: "C4-2015-q31", paperNumber: 18 },
+  { bankId: "C4-2018-q4", paperNumber: 20 },
+  { bankId: "C4-2020-q3", paperNumber: 21 },
+  { bankId: "C4-2021-q4", paperNumber: 22 },
+  { bankId: "C4-2023-q2", paperNumber: 24 },
+]);
+for (const repair of c4AllPlan.repairs) {
+  assert.equal(repair.ids.length, 2, repair.bankId);
+  const archetypes = repair.ids.map((id) => generatedById(id)?.archetype ?? "");
+  if (C4_BAG_F.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => ["F1", "F2", "F3", "F4"].includes(tpl)), repair.bankId);
+  } else if (C4_BAG_H.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => ["H1", "H2", "H3"].includes(tpl)), repair.bankId);
+  }
+  assert.equal(new Set(repair.ids.map((id) => generatedById(id)?.stem)).size, 2, repair.bankId);
+}
+
+// Real pool stems drive the F / H classifier (one per tag).
+const c4Stem = (tpl: string): string => {
+  const question = generatedQuestions("C4").find((item) => item.archetype === tpl);
+  assert.ok(question, `C4 pool has ${tpl}`);
+  return question?.stem ?? "";
+};
+assert.deepEqual(skillsForStem("C4", c4Stem("F1")), ["F1"]);
+assert.deepEqual(skillsForStem("C4", c4Stem("F2")), ["F2"]);
+assert.deepEqual(skillsForStem("C4", c4Stem("F3")), ["F3"]);
+assert.deepEqual(skillsForStem("C4", c4Stem("F4")), ["F4"]);
+assert.deepEqual(skillsForStem("C4", c4Stem("H1")), ["H1"]);
+assert.deepEqual(skillsForStem("C4", c4Stem("H2")), ["H2"]);
+assert.deepEqual(skillsForStem("C4", c4Stem("H3")), ["H3"]);
+assert.deepEqual(skillsForStem("C4", c4Stem("H4")), ["H4"]);
+
+// H4 is its own bag. No C4 bank stem is a plain "Simplify", but a pool H4
+// stem still folds onto the H4 bag on its own.
+assert.deepEqual(c4MissTarget(c4Stem("H4")), { tpls: ["H4"], via: "skill" });
+
+// Bag F fold: an F1 miss draws from the mixed F1|F2|F3|F4 bag, not only F1.
+const c4FoldF = planC4Misses(
+  [{ bankId: "fold-f", paperNumber: 1, stem: bankQuestionById("C4-sample-q5")?.stem ?? "" }],
+  [
+    { id: "f2a", tpl: "F2", stem: "f2a", difficulty: "easy" },
+    { id: "f2b", tpl: "F2", stem: "f2b", difficulty: "easy" },
+  ],
+  () => 0,
+);
+assert.equal(c4FoldF.repairs.length, 1);
+assert.deepEqual(c4FoldF.focus, ["F1", "F2", "F3", "F4"]);
+assert.deepEqual(new Set(c4FoldF.repairs[0].ids), new Set(["f2a", "f2b"]));
+
+// Bag H fold: an H1 miss draws from the mixed H1|H2|H3 bag.
+const c4FoldH = planC4Misses(
+  [{ bankId: "fold-h", paperNumber: 1, stem: bankQuestionById("C4-2014-q31")?.stem ?? "" }],
+  [
+    { id: "h2a", tpl: "H2", stem: "h2a", difficulty: "easy" },
+    { id: "h3a", tpl: "H3", stem: "h3a", difficulty: "easy" },
+  ],
+  () => 0,
+);
+assert.equal(c4FoldH.repairs.length, 1);
+assert.deepEqual(c4FoldH.focus, ["H1", "H2", "H3"]);
+assert.deepEqual(new Set(c4FoldH.repairs[0].ids), new Set(["h2a", "h3a"]));
+
+// An unmatched stem is not topped up from the other bags.
+assert.deepEqual(
+  planC4Misses(
+    [{ bankId: "unmatched", paperNumber: 1, stem: bankQuestionById("C4-2021-q8")?.stem ?? "" }],
+    [
+      { id: "a", tpl: "F1", stem: "a", difficulty: "easy" },
+      { id: "b", tpl: "H1", stem: "b", difficulty: "easy" },
+    ],
+    () => 0,
+  ),
+  { repairs: [], unmatched: [{ bankId: "unmatched", paperNumber: 1 }], focus: [] },
+);
+assert.deepEqual(skillsForStem("C4", "Which figure is correct?"), []);
+assert.equal(c4MissTarget("Which figure is correct?"), null);
+
+const allWrongC4 = startRun(wrongRun("C4", c4Bank), "C4", "drill");
+assert.ok(allWrongC4?.run);
+assert.equal(allWrongC4.run.ids.length, 38);
+assert.equal(allWrongC4.run.repairs?.length, 19);
+assert.deepEqual(allWrongC4.run.unmatchedMisses, [
+  "C4-2021-q8",
+  "C4-sample-q31",
+  "C4-2015-q31",
+  "C4-2018-q4",
+  "C4-2020-q3",
+  "C4-2021-q4",
+  "C4-2023-q2",
+]);
+assert.deepEqual(allWrongC4.run.focus, ["F1", "F2", "F3", "F4", "H1", "H2", "H3"]);
+assert.equal(new Set(allWrongC4.run.ids).size, 38);
+assert.equal(new Set(allWrongC4.run.ids.map((id) => generatedById(id)?.stem)).size, 38);
+for (const repair of allWrongC4.run.repairs ?? []) {
+  const archetypes = repair.ids.map((id) => generatedById(id)?.archetype ?? "");
+  if (C4_BAG_F.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => ["F1", "F2", "F3", "F4"].includes(tpl)));
+  } else if (C4_BAG_H.has(repair.bankId)) {
+    assert.ok(archetypes.every((tpl) => ["H1", "H2", "H3"].includes(tpl)));
+  }
+}
+assert.deepEqual(allWrongC4.used, { C4: ["kept-bank-id"] });
+assert.deepEqual(allWrongC4.cleared, ["J3"]);
+assert.equal(stageClearedBy(allWrongC4.run, 38, 38), false);
+assert.equal(grantPerfectRun(allWrongC4, allWrongC4.run, 38, 38), allWrongC4);
+assert.equal(startRun(allWrongC4, "C4", "drill"), null);
+assert.deepEqual(remedialOffer(wrongRun("C4", c4Bank).run ?? null), {
+  mapped: 19,
+  unmappedBankIds: [
+    "C4-2021-q8",
+    "C4-sample-q31",
+    "C4-2015-q31",
+    "C4-2018-q4",
+    "C4-2020-q3",
+    "C4-2021-q4",
+    "C4-2023-q2",
+  ],
 });
 
 // ── J18 figure patterns (DP / DV, SQ unmatched) ───────────────────────
